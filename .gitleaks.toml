@@ -1,0 +1,10 @@
+title = "Bloomonn gitleaks config"
+
+[extend]
+useDefault = true
+
+# Local-only development values documented in infra/docker/.env.example.
+[allowlist]
+description = "Local development placeholders"
+paths = ['''infra/docker/\.env\.example''']
+regexes = ['''local-dev-only-change-me''', '''localdevaccess''']
