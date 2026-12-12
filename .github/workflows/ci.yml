@@ -8,6 +8,9 @@ on:
 permissions:
   contents: read
 
+env:
+  TURBO_TELEMETRY_DISABLED: '1'
+
 concurrency:
   group: ci-${{ github.ref }}
   cancel-in-progress: true
@@ -20,6 +23,7 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
+          fetch-depth: 0
           persist-credentials: false
       - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
@@ -29,8 +33,50 @@ jobs:
       - run: pnpm install --frozen-lockfile
       - run: pnpm format:check
       - run: pnpm lint
+      - run: pnpm lint:proto
+      - name: Protobuf breaking-change check against main
+        run: |
+          git fetch --no-tags --depth=1 origin main
+          if git cat-file -e origin/main:packages/contracts/buf.yaml 2>/dev/null; then
+            base="$(mktemp -d)"
+            git archive origin/main packages/contracts/proto packages/contracts/buf.yaml | tar -x -C "$base"
+            pnpm --filter @bloomonn/contracts exec buf breaking --against "$base/packages/contracts"
+          else
+            echo "No contracts on main yet; nothing to compare."
+          fi
       - run: pnpm typecheck
       - run: pnpm test
+      - run: pnpm build
+
+  integration:
+    name: Integration tests against PostgreSQL
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version-file: .nvmrc
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - name: Start PostgreSQL
+        working-directory: infra/docker
+        run: |
+          cp .env.example .env
+          docker compose up -d --wait --wait-timeout 120 postgres
+      - name: Run integration tests
+        run: |
+          set -a; . infra/docker/.env; set +a
+          export TEST_DB_OWNER_URL="postgres://tenancy_owner:${SERVICE_ROLE_PASSWORD}@127.0.0.1:5432/tenancy"
+          export TEST_DB_APP_URL="postgres://tenancy_app:${SERVICE_ROLE_PASSWORD}@127.0.0.1:5432/tenancy"
+          pnpm test:integration
+      - name: Stop PostgreSQL
+        if: always()
+        working-directory: infra/docker
+        run: docker compose down -v
 
   local-environment:
     name: Local environment boots and passes smoke checks

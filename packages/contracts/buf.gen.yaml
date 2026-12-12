@@ -1,0 +1,14 @@
+version: v2
+plugins:
+  # Local plugin from the ts-proto package: generation works offline and is pinned by the lockfile.
+  - local: ./node_modules/.bin/protoc-gen-ts_proto
+    out: src/gen
+    opt:
+      - nestJs=true
+      - addGrpcMetadata=true
+      - forceLong=string
+      - esModuleInterop=true
+      - importSuffix=.js
+      - useOptionals=messages
+      - stringEnums=false
+      - exportCommonSymbols=false

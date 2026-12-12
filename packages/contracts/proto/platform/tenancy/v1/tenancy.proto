@@ -1,0 +1,50 @@
+syntax = "proto3";
+
+// Tenant registry, owned by the tenancy service (Phase 1, workstream 4).
+// The gateway resolves every request's tenant through this service (ADR-0006).
+package platform.tenancy.v1;
+
+enum TenantStatus {
+  TENANT_STATUS_UNSPECIFIED = 0;
+  // Provisioning has started but is not complete. Requests are refused.
+  TENANT_STATUS_PROVISIONING = 1;
+  TENANT_STATUS_ACTIVE = 2;
+  // Suspended by the platform team. Requests are refused; data is kept.
+  TENANT_STATUS_SUSPENDED = 3;
+}
+
+message Tenant {
+  string tenant_id = 1;
+  // URL-safe subdomain label, unique across the platform.
+  string slug = 2;
+  string display_name = 3;
+  TenantStatus status = 4;
+  // Cell that holds this tenant's data plane (ADR-0006).
+  string cell_id = 5;
+  // Default data region for this tenant, for example "ap-south-1" (ADR-0007).
+  string default_data_region = 6;
+}
+
+message ResolveTenantByHostRequest {
+  // Full request host, for example "acme.bloomonn.com" or "hr.acme.com".
+  string host = 1;
+}
+
+message ResolveTenantByHostResponse {
+  Tenant tenant = 1;
+}
+
+message GetTenantRequest {
+  string tenant_id = 1;
+}
+
+message GetTenantResponse {
+  Tenant tenant = 1;
+}
+
+service TenantRegistryService {
+  // Resolves a subdomain or verified custom domain. NOT_FOUND for unknown hosts.
+  rpc ResolveTenantByHost(ResolveTenantByHostRequest) returns (ResolveTenantByHostResponse);
+  // NOT_FOUND for unknown tenants.
+  rpc GetTenant(GetTenantRequest) returns (GetTenantResponse);
+}

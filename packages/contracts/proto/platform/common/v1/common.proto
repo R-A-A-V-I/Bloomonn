@@ -1,0 +1,47 @@
+syntax = "proto3";
+
+// Shared building blocks for every service contract.
+// Package names are product-neutral so Argon can reuse these services (ADR-0010).
+package platform.common.v1;
+
+// An amount of money. Never a float: integer minor units plus an ISO 4217 currency code.
+// Example: INR 1,234.50 is { currency_code: "INR", amount_minor: 123450 }.
+message Money {
+  // ISO 4217 code, upper case, three letters.
+  string currency_code = 1;
+  // Amount in the currency's minor unit (paise, cents). Can be negative for adjustments.
+  int64 amount_minor = 2;
+}
+
+// Cursor pagination request. Cursors are opaque, signed and bound to the tenant.
+message PageRequest {
+  // 1 to 100. Zero means the service default (25).
+  int32 page_size = 1;
+  // Empty for the first page; otherwise next_page_token from the previous response.
+  string page_token = 2;
+}
+
+message PageInfo {
+  // Empty when there are no more pages.
+  string next_page_token = 1;
+}
+
+// A single invalid field in a request.
+message FieldViolation {
+  // Dotted path to the field, for example "employee.date_of_birth".
+  string field = 1;
+  // Stable machine-readable reason, for example "required" or "too_long".
+  string reason = 2;
+  // Human-readable description. Never echoes the submitted value.
+  string description = 3;
+}
+
+// Error details attached to a failed gRPC call as the status message payload.
+message ErrorInfo {
+  // Stable code from the shared error catalogue, for example "NOT_FOUND".
+  string code = 1;
+  // Safe message for the caller. No personal data, secrets or internal details.
+  string message = 2;
+  repeated FieldViolation field_violations = 3;
+  string correlation_id = 4;
+}
