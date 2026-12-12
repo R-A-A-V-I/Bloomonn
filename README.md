@@ -37,4 +37,7 @@ pnpm typecheck
 pnpm format:check
 ```
 
+Local services (PostgreSQL, Valkey, Kafka, object storage, mail capture and observability):
+see [the local environment runbook](docs/runbooks/local-environment.md).
+
 Commits follow [Conventional Commits](https://www.conventionalcommits.org/), checked by a commit hook.
