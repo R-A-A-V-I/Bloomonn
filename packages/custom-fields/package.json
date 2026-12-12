@@ -1,0 +1,34 @@
+{
+  "name": "@bloomonn/custom-fields",
+  "version": "0.0.0",
+  "private": true,
+  "description": "Tenant-defined custom fields: definitions, validation, JSONB storage with full version history.",
+  "type": "module",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "default": "./dist/index.js"
+    }
+  },
+  "files": [
+    "dist",
+    "sql"
+  ],
+  "scripts": {
+    "build": "tsc -p tsconfig.build.json",
+    "typecheck": "tsc -p tsconfig.json --noEmit",
+    "test": "vitest run --dir src --passWithNoTests",
+    "test:integration": "vitest run --dir test"
+  },
+  "dependencies": {
+    "@bloomonn/contracts": "workspace:*",
+    "@bloomonn/db": "workspace:*",
+    "@bloomonn/tenant-context": "workspace:*",
+    "zod": "4.6.7"
+  },
+  "devDependencies": {
+    "@bloomonn/tsconfig": "workspace:*",
+    "@types/pg": "8.23.1",
+    "pg": "8.23.1"
+  }
+}

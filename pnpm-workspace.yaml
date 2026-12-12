@@ -4,3 +4,7 @@ packages:
   - 'packages/*'
   - 'packs/*/*'
   - 'tests/*'
+
+# Packages allowed to run install scripts. Everything else is blocked by default.
+onlyBuiltDependencies:
+  - '@confluentinc/kafka-javascript'

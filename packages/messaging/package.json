@@ -1,0 +1,35 @@
+{
+  "name": "@bloomonn/messaging",
+  "version": "0.0.0",
+  "private": true,
+  "description": "Transactional outbox, relay, idempotent Kafka consumer with retries and dead-letter topics, and Kafka adapters.",
+  "type": "module",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "default": "./dist/index.js"
+    }
+  },
+  "files": [
+    "dist",
+    "sql"
+  ],
+  "scripts": {
+    "build": "tsc -p tsconfig.build.json",
+    "typecheck": "tsc -p tsconfig.json --noEmit",
+    "test": "vitest run --dir src --passWithNoTests",
+    "test:integration": "vitest run --dir test"
+  },
+  "dependencies": {
+    "@bloomonn/contracts": "workspace:*",
+    "@bloomonn/db": "workspace:*",
+    "@bloomonn/tenant-context": "workspace:*",
+    "@confluentinc/kafka-javascript": "1.11.1",
+    "zod": "4.6.7"
+  },
+  "devDependencies": {
+    "@bloomonn/tsconfig": "workspace:*",
+    "@types/pg": "8.23.1",
+    "pg": "8.23.1"
+  }
+}
