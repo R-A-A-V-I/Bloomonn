@@ -1,0 +1,38 @@
+{
+  "name": "@bloomonn/observability",
+  "version": "0.0.0",
+  "private": true,
+  "description": "Structured logging with redaction of secrets and personal data, tenant and correlation IDs on every line, and OpenTelemetry setup.",
+  "type": "module",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "default": "./dist/index.js"
+    }
+  },
+  "files": [
+    "dist"
+  ],
+  "scripts": {
+    "build": "tsc -p tsconfig.build.json",
+    "typecheck": "tsc -p tsconfig.json --noEmit",
+    "test": "vitest run --dir src"
+  },
+  "dependencies": {
+    "@bloomonn/tenant-context": "workspace:*",
+    "@opentelemetry/api": "1.10.0",
+    "@opentelemetry/exporter-metrics-otlp-grpc": "0.302.0",
+    "@opentelemetry/exporter-trace-otlp-grpc": "0.302.0",
+    "@opentelemetry/instrumentation-grpc": "0.302.0",
+    "@opentelemetry/instrumentation-http": "0.302.0",
+    "@opentelemetry/instrumentation-pg": "0.79.1",
+    "@opentelemetry/resources": "3.1.2",
+    "@opentelemetry/sdk-metrics": "3.1.2",
+    "@opentelemetry/sdk-node": "0.302.0",
+    "@opentelemetry/semantic-conventions": "1.45.0",
+    "pino": "10.4.0"
+  },
+  "devDependencies": {
+    "@bloomonn/tsconfig": "workspace:*"
+  }
+}

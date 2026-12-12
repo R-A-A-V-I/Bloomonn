@@ -1,0 +1,34 @@
+{
+  "name": "@bloomonn/grpc",
+  "version": "0.0.0",
+  "private": true,
+  "description": "gRPC transport helpers: tenant context in metadata, a NestJS interceptor that re-validates it, error mapping, deadlines, safe retries and mutual TLS credentials (ADR-0003).",
+  "type": "module",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "default": "./dist/index.js"
+    }
+  },
+  "files": [
+    "dist"
+  ],
+  "scripts": {
+    "build": "tsc -p tsconfig.build.json",
+    "typecheck": "tsc -p tsconfig.json --noEmit",
+    "test": "vitest run --dir src"
+  },
+  "dependencies": {
+    "@bloomonn/contracts": "workspace:*",
+    "@bloomonn/tenant-context": "workspace:*",
+    "@grpc/grpc-js": "1.14.7",
+    "@nestjs/common": "12.6.3",
+    "@nestjs/core": "12.6.3",
+    "@nestjs/microservices": "12.6.3",
+    "reflect-metadata": "0.2.2",
+    "rxjs": "7.8.2"
+  },
+  "devDependencies": {
+    "@bloomonn/tsconfig": "workspace:*"
+  }
+}
