@@ -49,7 +49,7 @@ jobs:
       - run: pnpm build
 
   integration:
-    name: Integration tests against PostgreSQL
+    name: Integration tests against PostgreSQL and Kafka
     runs-on: ubuntu-24.04
     timeout-minutes: 20
     steps:
@@ -62,18 +62,19 @@ jobs:
           node-version-file: .nvmrc
           cache: pnpm
       - run: pnpm install --frozen-lockfile
-      - name: Start PostgreSQL
+      - name: Start PostgreSQL and Kafka
         working-directory: infra/docker
         run: |
           cp .env.example .env
-          docker compose up -d --wait --wait-timeout 120 postgres
+          docker compose up -d --wait --wait-timeout 180 postgres kafka
       - name: Run integration tests
         run: |
           set -a; . infra/docker/.env; set +a
           export TEST_DB_OWNER_URL="postgres://tenancy_owner:${SERVICE_ROLE_PASSWORD}@127.0.0.1:5432/tenancy"
           export TEST_DB_APP_URL="postgres://tenancy_app:${SERVICE_ROLE_PASSWORD}@127.0.0.1:5432/tenancy"
+          export TEST_KAFKA_BROKERS=127.0.0.1:9092
           pnpm test:integration
-      - name: Stop PostgreSQL
+      - name: Stop services
         if: always()
         working-directory: infra/docker
         run: docker compose down -v

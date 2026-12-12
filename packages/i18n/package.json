@@ -1,0 +1,27 @@
+{
+  "name": "@bloomonn/i18n",
+  "version": "0.0.0",
+  "private": true,
+  "description": "Translations with ICU messages, locale negotiation, right-to-left support, and money and date formatting.",
+  "type": "module",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "default": "./dist/index.js"
+    }
+  },
+  "files": [
+    "dist"
+  ],
+  "scripts": {
+    "build": "tsc -p tsconfig.build.json",
+    "typecheck": "tsc -p tsconfig.json --noEmit",
+    "test": "vitest run --dir src --passWithNoTests"
+  },
+  "dependencies": {
+    "intl-messageformat": "12.2.1"
+  },
+  "devDependencies": {
+    "@bloomonn/tsconfig": "workspace:*"
+  }
+}

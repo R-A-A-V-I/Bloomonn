@@ -1,0 +1,28 @@
+{
+  "name": "@bloomonn/test-utils",
+  "version": "0.0.0",
+  "private": true,
+  "description": "Two-tenant test harness and synthetic fixtures for isolation tests. Never use real personal data.",
+  "type": "module",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "default": "./dist/index.js"
+    }
+  },
+  "files": [
+    "dist"
+  ],
+  "scripts": {
+    "build": "tsc -p tsconfig.build.json",
+    "typecheck": "tsc -p tsconfig.json --noEmit",
+    "test": "vitest run --dir src --passWithNoTests"
+  },
+  "dependencies": {
+    "@bloomonn/tenant-context": "workspace:*"
+  },
+  "devDependencies": {
+    "@bloomonn/contracts": "workspace:*",
+    "@bloomonn/tsconfig": "workspace:*"
+  }
+}
