@@ -1,0 +1,10 @@
+# Default owner for everything until team ownership is defined (Plan decision D11).
+* @Gurshobit
+
+# Security-sensitive areas always need CTO review.
+/docs/adr/ @Gurshobit
+/packages/authz/ @Gurshobit
+/services/identity/ @Gurshobit
+/services/payroll-finance/ @Gurshobit
+/infra/ @Gurshobit
+/.github/ @Gurshobit

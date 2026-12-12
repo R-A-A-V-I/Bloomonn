@@ -1,2 +1,40 @@
 # Bloomonn
-Bloomonn HRMS
+
+People grow here. Bloomonn is an enterprise-grade, AI-native, multi-tenant HRMS and People Operations
+platform for global use.
+
+## Documentation
+
+- [Engineering docs](docs/engineering/README.md): modules, architecture, security, design system and
+  delivery phases. Read these before changing code.
+- [Architecture decision records](docs/adr/README.md): decisions that refine or override the docs.
+- [Brand sheet](docs/brand/brand-sheet.png)
+
+## Repository layout
+
+pnpm workspaces with Turborepo ([ADR-0002](docs/adr/0002-monorepo-tooling.md)). Folders follow
+[FolderStructure.md](docs/engineering/FolderStructure.md) and are added when the phase that fills them
+starts, never as empty placeholders.
+
+| Path        | Contents                                                                                      |
+| ----------- | --------------------------------------------------------------------------------------------- |
+| `apps/`     | Next.js web apps, Flutter mobile app, API gateway                                             |
+| `services/` | NestJS microservices, talking over gRPC ([ADR-0003](docs/adr/0003-microservices-and-grpc.md)) |
+| `packages/` | Shared libraries: contracts, authz, db, design tokens, UI, observability, test utilities      |
+| `packs/`    | Regional and industry configuration packs                                                     |
+| `infra/`    | Docker, migrations and monitoring                                                             |
+| `tests/`    | End-to-end, tenant-isolation and performance suites                                           |
+| `docs/`     | Engineering docs, ADRs, runbooks and API docs                                                 |
+
+## Getting started
+
+Requirements: Node.js 22.12 or newer and pnpm 10 (`corepack enable` installs the pinned version).
+
+```bash
+pnpm install
+pnpm lint
+pnpm typecheck
+pnpm format:check
+```
+
+Commits follow [Conventional Commits](https://www.conventionalcommits.org/), checked by a commit hook.
