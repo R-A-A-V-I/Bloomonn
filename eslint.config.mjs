@@ -13,6 +13,7 @@ export default tseslint.config(
       '**/coverage/**',
       '**/.turbo/**',
       'apps/mobile/**',
+      '**/src/gen/**',
     ],
   },
   js.configs.recommended,
