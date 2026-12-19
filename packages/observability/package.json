@@ -22,7 +22,7 @@
     "@bloomonn/tenant-context": "workspace:*",
     "@opentelemetry/api": "1.10.0",
     "@opentelemetry/exporter-metrics-otlp-grpc": "0.302.0",
-    "@opentelemetry/exporter-trace-otlp-grpc": "0.302.0",
+    "@opentelemetry/exporter-trace-otlp-grpc": "0.303.0",
     "@opentelemetry/instrumentation-grpc": "0.302.0",
     "@opentelemetry/instrumentation-http": "0.302.0",
     "@opentelemetry/instrumentation-pg": "0.79.1",
