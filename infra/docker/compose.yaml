@@ -85,7 +85,7 @@ services:
   # S3-compatible object storage standing in for Cloudflare R2 and AWS S3 (ADR-0007).
   object-storage:
     <<: *restart
-    image: rustfs/rustfs:1.0.7
+    image: rustfs/rustfs:1.1.0
     command: ['/data']
     environment:
       RUSTFS_ACCESS_KEY: ${OBJECT_STORAGE_ACCESS_KEY:?set in infra/docker/.env}
