@@ -160,7 +160,7 @@ services:
 
   grafana:
     <<: *restart
-    image: grafana/grafana:13.3.3
+    image: grafana/grafana:13.4.1
     environment:
       GF_SECURITY_ADMIN_USER: ${GRAFANA_ADMIN_USER:?set in infra/docker/.env}
       GF_SECURITY_ADMIN_PASSWORD: ${GRAFANA_ADMIN_PASSWORD:?set in infra/docker/.env}
