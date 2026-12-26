@@ -40,6 +40,6 @@
   "devDependencies": {
     "@bloomonn/tsconfig": "workspace:*",
     "@bufbuild/buf": "1.76.0",
-    "ts-proto": "2.24.3"
+    "ts-proto": "2.25.6"
   }
 }
