@@ -98,7 +98,7 @@ services:
       - object-storage-data:/data
 
   object-storage-init:
-    image: amazon/aws-cli:2.43.7
+    image: amazon/aws-cli:2.44.7
     depends_on:
       - object-storage
     environment:
