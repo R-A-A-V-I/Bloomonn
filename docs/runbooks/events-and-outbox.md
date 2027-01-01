@@ -40,11 +40,15 @@ A failing handler is retried with backoff; after the last attempt the original m
 
 ## When things go wrong
 
-| Symptom                          | Check                                                                      | Action                                                                                       |
-| -------------------------------- | -------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------- |
-| Events not arriving              | `SELECT count(*) FROM outbox_events WHERE published_at IS NULL` (as owner) | Check broker health and relay logs                                                           |
-| Outbox rows with `failed_at` set | `last_error` column                                                        | Fix the cause, then clear `failed_at` and reset `attempts` to republish                      |
-| Messages in a DLQ topic          | `dlq-reason` header                                                        | Fix the handler, then replay the DLQ topic into the main topic; processed events are skipped |
+| Symptom                          | Check                                                                                                                                        | Action                                                                                       |
+| -------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------- |
+| Events not arriving              | `SET app.outbox_relay = 'on'; SELECT count(*) FROM outbox_events WHERE published_at IS NULL` (RLS hides rows otherwise, even from the owner) | Check broker health and relay logs                                                           |
+| Outbox rows with `failed_at` set | `last_error` column                                                                                                                          | Fix the cause, then clear `failed_at` and reset `attempts` to republish                      |
+| Messages in a DLQ topic          | `dlq-reason` header                                                                                                                          | Fix the handler, then replay the DLQ topic into the main topic; processed events are skipped |
 
 The relay reads across tenants only on the outbox table, and only in transactions that set
 `app.outbox_relay`. Business code never sets it.
+
+A consumer sends failures that retrying cannot fix (an event for another cell, or one the handler
+rejects as invalid, not found or not allowed) to the dead-letter topic at once, so one bad event
+does not hold up its partition. Everything else is retried with backoff first.

@@ -1,0 +1,9 @@
+{
+  "extends": "@bloomonn/tsconfig/nestjs.json",
+  "compilerOptions": {
+    "rootDir": "../..",
+    "noEmit": true,
+    "types": ["node"]
+  },
+  "include": ["test"]
+}
