@@ -20,7 +20,7 @@
   },
   "dependencies": {
     "@bloomonn/tenant-context": "workspace:*",
-    "@nestjs/common": "12.6.3",
+    "@nestjs/common": "12.8.0",
     "@nestjs/core": "12.6.3",
     "@nestjs/microservices": "12.6.3",
     "reflect-metadata": "0.2.2",

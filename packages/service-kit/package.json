@@ -23,7 +23,7 @@
     "@bloomonn/observability": "workspace:*",
     "@grpc/grpc-js": "1.14.7",
     "@grpc/proto-loader": "0.8.1",
-    "@nestjs/common": "12.6.3",
+    "@nestjs/common": "12.8.0",
     "@nestjs/core": "12.6.3",
     "@nestjs/microservices": "12.6.3",
     "grpc-health-check": "2.1.0",
