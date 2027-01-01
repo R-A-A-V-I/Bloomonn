@@ -1,7 +1,9 @@
 import { dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { createClientCredentials } from '@bloomonn/grpc';
+import { EVENT_TOPICS } from '@bloomonn/contracts';
 import { Database } from '@bloomonn/db';
+import { startOutboxPublisher } from '@bloomonn/messaging';
 import type { Logger } from '@bloomonn/observability';
 import { createGrpcService, mtlsFiles, type GrpcService } from '@bloomonn/service-kit';
 import { DocumentsModule } from './app.module.js';
@@ -71,11 +73,24 @@ export async function createDocumentsService(
     logger,
     ...(options.grpcUrl ? { url: options.grpcUrl } : {}),
   });
+  let publisher: Awaited<ReturnType<typeof startOutboxPublisher>> | undefined;
   return {
     grpc,
     service,
-    start: () => grpc.start(),
+    async start() {
+      publisher = await startOutboxPublisher({
+        database: db,
+        brokers: config.KAFKA_BROKERS,
+        clientId: SERVICE_NAME,
+        replicationFactor: config.KAFKA_REPLICATION_FACTOR,
+        topics: EVENT_TOPICS.documents,
+        onError: (error) => logger.error({ err: error }, 'outbox relay error'),
+        onFailedEvent: (eventId) => logger.error({ eventId }, 'outbox event failed permanently'),
+      });
+      await grpc.start();
+    },
     async stop() {
+      await publisher?.stop();
       await grpc.shutdown();
       tenancy?.close();
     },

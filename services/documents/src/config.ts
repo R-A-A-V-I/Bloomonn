@@ -1,6 +1,6 @@
 import { z } from 'zod';
 import { DATA_REGIONS } from '@bloomonn/contracts';
-import { defineServiceEnv } from '@bloomonn/service-kit';
+import { defineServiceEnv, kafkaEnvShape } from '@bloomonn/service-kit';
 
 const hostPort = /^(?:\[[0-9a-fA-F:]+\]|[A-Za-z0-9.-]+):\d{1,5}$/;
 const flag = z
@@ -29,6 +29,7 @@ const sensitiveStorage = z
   .pipe(z.record(z.string().regex(/^[a-z]{2}-[a-z]+-\d$/), regionStorage));
 
 export const documentsEnvSchema = defineServiceEnv({
+  ...kafkaEnvShape,
   /** Tenant registry, for each tenant's default data region. */
   TENANCY_GRPC_ADDRESS: z.string().regex(hostPort, 'host:port'),
   /** Cloudflare R2 (S3 API) for general files. */

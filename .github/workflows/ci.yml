@@ -77,6 +77,8 @@ jobs:
           export TEST_IDENTITY_DB_APP_URL="postgres://identity_app:${SERVICE_ROLE_PASSWORD}@127.0.0.1:5432/identity"
           export TEST_DOCUMENTS_DB_OWNER_URL="postgres://documents_owner:${SERVICE_ROLE_PASSWORD}@127.0.0.1:5432/documents"
           export TEST_DOCUMENTS_DB_APP_URL="postgres://documents_app:${SERVICE_ROLE_PASSWORD}@127.0.0.1:5432/documents"
+          export TEST_AUDIT_DB_OWNER_URL="postgres://audit_owner:${SERVICE_ROLE_PASSWORD}@127.0.0.1:5432/audit"
+          export TEST_AUDIT_DB_APP_URL="postgres://audit_app:${SERVICE_ROLE_PASSWORD}@127.0.0.1:5432/audit"
           export TEST_OBJECT_STORAGE_ENDPOINT=http://127.0.0.1:9000
           export TEST_OBJECT_STORAGE_ACCESS_KEY="${OBJECT_STORAGE_ACCESS_KEY}"
           export TEST_OBJECT_STORAGE_SECRET_KEY="${OBJECT_STORAGE_SECRET_KEY}"
