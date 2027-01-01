@@ -49,7 +49,7 @@ jobs:
       - run: pnpm build
 
   integration:
-    name: Integration tests against PostgreSQL and Kafka
+    name: Integration tests against PostgreSQL, Kafka and object storage
     runs-on: ubuntu-24.04
     timeout-minutes: 20
     steps:
@@ -62,11 +62,12 @@ jobs:
           node-version-file: .nvmrc
           cache: pnpm
       - run: pnpm install --frozen-lockfile
-      - name: Start PostgreSQL and Kafka
+      - name: Start PostgreSQL, Kafka and object storage
         working-directory: infra/docker
         run: |
           cp .env.example .env
-          docker compose up -d --wait --wait-timeout 180 postgres kafka
+          docker compose up -d --wait --wait-timeout 180 postgres kafka object-storage
+          docker compose run --rm object-storage-init
       - name: Run integration tests
         run: |
           set -a; . infra/docker/.env; set +a
@@ -74,6 +75,11 @@ jobs:
           export TEST_DB_APP_URL="postgres://tenancy_app:${SERVICE_ROLE_PASSWORD}@127.0.0.1:5432/tenancy"
           export TEST_IDENTITY_DB_OWNER_URL="postgres://identity_owner:${SERVICE_ROLE_PASSWORD}@127.0.0.1:5432/identity"
           export TEST_IDENTITY_DB_APP_URL="postgres://identity_app:${SERVICE_ROLE_PASSWORD}@127.0.0.1:5432/identity"
+          export TEST_DOCUMENTS_DB_OWNER_URL="postgres://documents_owner:${SERVICE_ROLE_PASSWORD}@127.0.0.1:5432/documents"
+          export TEST_DOCUMENTS_DB_APP_URL="postgres://documents_app:${SERVICE_ROLE_PASSWORD}@127.0.0.1:5432/documents"
+          export TEST_OBJECT_STORAGE_ENDPOINT=http://127.0.0.1:9000
+          export TEST_OBJECT_STORAGE_ACCESS_KEY="${OBJECT_STORAGE_ACCESS_KEY}"
+          export TEST_OBJECT_STORAGE_SECRET_KEY="${OBJECT_STORAGE_SECRET_KEY}"
           export TEST_KAFKA_BROKERS=127.0.0.1:9092
           pnpm test:integration
       - name: Stop services

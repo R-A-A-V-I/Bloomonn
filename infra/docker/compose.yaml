@@ -121,6 +121,21 @@ services:
         done
     restart: 'no'
 
+  # Malware scanning for uploaded documents (clamd on 3310). Downloads signatures on first start.
+  clamav:
+    <<: *restart
+    image: clamav/clamav:1.5.5
+    ports:
+      - '127.0.0.1:3310:3310'
+    volumes:
+      - clamav-data:/var/lib/clamav
+    healthcheck:
+      test: ['CMD', 'clamdcheck.sh']
+      interval: 30s
+      timeout: 10s
+      retries: 20
+      start_period: 300s
+
   # Captures all outgoing email locally, standing in for Resend.
   mailpit:
     <<: *restart
@@ -179,5 +194,6 @@ volumes:
   valkey-data:
   kafka-data:
   object-storage-data:
+  clamav-data:
   prometheus-data:
   grafana-data:

@@ -31,3 +31,16 @@ with no hardware-backed root key, and we would own unsealing, backups, patching 
   arranging the account (2026-12-12).
 - KMS calls add latency and cost per data key operation; per-tenant data key caching keeps them low.
 - Adding a data region means creating its KMS key first (see [ADR-0007](0007-data-residency.md)).
+
+## Implementation notes (2027-01-01)
+
+- **Files** (documents service): sensitive files are stored in S3 in their data region with SSE-KMS
+  under that region's key, and an encryption context of `{tenantId, purpose: "document"}`. S3
+  performs the envelope encryption, so signed upload and download URLs keep working, and
+  CloudTrail records the tenant for every decryption. General files go to R2, which encrypts at
+  rest.
+- **Fields** (sensitive database columns such as bank details or national IDs): envelope
+  encryption with per-tenant data keys, built with the first module that stores such a field
+  (Core HR, Phase 3).
+- Needed before staging: the AWS account, one KMS key and one S3 bucket per live region, and an
+  IAM user for the documents service limited to those buckets and keys.
