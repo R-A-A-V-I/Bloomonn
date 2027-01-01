@@ -15,3 +15,5 @@ export {
   normalisePageSize,
   PageCursorCodec,
 } from './pagination.js';
+export { DATA_REGIONS, isDataRegion } from './regions.js';
+export type { DataRegion } from './regions.js';

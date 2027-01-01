@@ -5,9 +5,16 @@ export interface RlsViolation {
   readonly problem: string;
 }
 
+/** Table comment prefix for platform-owned tables that reference tenants but no tenant owns. */
+export const PLATFORM_SCOPE_COMMENT_PREFIX = 'platform-scope:';
+
 /**
  * Checks every table that has a `tenant_id` column. Each must have row-level security enabled and
  * forced, and at least one policy. Run after migrations, in CI and in the isolation suite.
+ *
+ * The only exception is a platform table, such as the tenant registry, marked with a table comment
+ * that starts with `platform-scope:` and says why. The marker is explicit and reviewable in the
+ * migration that adds it.
  */
 export async function findRowLevelSecurityViolations(
   connectionString: string,
@@ -30,7 +37,9 @@ export async function findRowLevelSecurityViolations(
          JOIN pg_attribute a ON a.attrelid = c.oid AND a.attname = 'tenant_id' AND NOT a.attisdropped
         WHERE c.relkind IN ('r', 'p')
           AND n.nspname NOT IN ('pg_catalog', 'information_schema')
+          AND coalesce(obj_description(c.oid, 'pg_class'), '') NOT LIKE $1 || '%'
         ORDER BY 1`,
+      [PLATFORM_SCOPE_COMMENT_PREFIX],
     );
     const violations: RlsViolation[] = [];
     for (const row of result.rows) {

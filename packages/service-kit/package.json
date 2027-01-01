@@ -1,0 +1,37 @@
+{
+  "name": "@bloomonn/service-kit",
+  "version": "0.0.0",
+  "private": true,
+  "description": "The service template's shared runtime: validated configuration, a NestJS gRPC bootstrap with mTLS, tenant context, health checks, redacting logs and graceful shutdown.",
+  "type": "module",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "default": "./dist/index.js"
+    }
+  },
+  "files": [
+    "dist"
+  ],
+  "scripts": {
+    "build": "tsc -p tsconfig.build.json",
+    "typecheck": "tsc -p tsconfig.json --noEmit",
+    "test": "vitest run --dir src"
+  },
+  "dependencies": {
+    "@bloomonn/grpc": "workspace:*",
+    "@bloomonn/observability": "workspace:*",
+    "@grpc/grpc-js": "1.14.7",
+    "@grpc/proto-loader": "0.8.1",
+    "@nestjs/common": "12.6.3",
+    "@nestjs/core": "12.6.3",
+    "@nestjs/microservices": "12.6.3",
+    "grpc-health-check": "2.1.0",
+    "reflect-metadata": "0.2.2",
+    "rxjs": "7.8.2",
+    "zod": "4.6.7"
+  },
+  "devDependencies": {
+    "@bloomonn/tsconfig": "workspace:*"
+  }
+}

@@ -228,6 +228,26 @@ describe('RLS audit', () => {
       await owner.end();
     }
   });
+
+  it('skips only tables explicitly marked as platform scope', async () => {
+    const platform = `it_platform_${suffix}`;
+    const owner = new pg.Client({ connectionString: ownerUrl });
+    await owner.connect();
+    try {
+      await owner.query(`CREATE TABLE ${platform} (tenant_id uuid NOT NULL)`);
+      await owner.query(
+        `COMMENT ON TABLE ${platform} IS 'platform-scope: registry test, no tenant owns it'`,
+      );
+      const violations = await findRowLevelSecurityViolations(ownerUrl);
+      expect(violations.filter((v) => v.table.endsWith(platform))).toEqual([]);
+      await owner.query(`COMMENT ON TABLE ${platform} IS 'registry test'`);
+      const unmarked = await findRowLevelSecurityViolations(ownerUrl);
+      expect(unmarked.filter((v) => v.table.endsWith(platform))).toHaveLength(3);
+    } finally {
+      await owner.query(`DROP TABLE IF EXISTS ${platform}`);
+      await owner.end();
+    }
+  });
 });
 
 describe('rollback', () => {
