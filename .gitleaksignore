@@ -1,0 +1,4 @@
+# Reviewed false positives that stay in git history. Each line is a gitleaks fingerprint.
+# Local-only example page-cursor key (base64 of a "local-dev-only" string), removed from
+# services/audit/.env.example after the first Actions run flagged it. It never protected anything.
+b4ab8dca606b0edafb6e9fbf77ad6a9593df70aee850a007d07cfd7a61f8f388:services/audit/.env.example:generic-api-key:12
