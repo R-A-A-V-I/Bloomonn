@@ -84,3 +84,23 @@ Sign-in codes arrive in Mailpit at http://127.0.0.1:8025. Production sends throu
 Sign-in flow for a client: `POST /v1/auth/email-otp/send-verification-otp` `{email, type:"sign-in"}`,
 then `POST /v1/auth/sign-in/email-otp` `{email, otp}`. Owners and admins then step up with
 `/v1/auth/two-factor/verify-totp` or a passkey before their roles apply.
+
+## Documents service
+
+`services/documents` stores files for other services. File bytes never pass through gRPC:
+
+1. `CreateUpload` checks the name, type (allow-list), extension and size, picks the store from the
+   classification and the tenant's data region (read from the tenancy service), and returns a
+   signed PUT URL valid for 5 minutes plus the exact headers to send.
+2. The client uploads straight to storage.
+3. `CompleteUpload` checks the stored size, type and leading bytes against the declaration, then
+   streams the file to ClamAV. Clean files become `AVAILABLE`; anything else is deleted and
+   `REJECTED`. If ClamAV is down the file stays `QUARANTINED` and the call can be retried.
+4. `CreateDownloadUrl` works only for `AVAILABLE` files: a 60-second signed URL that forces a
+   download.
+
+Storage keys are `tenants/<tenant_id>/documents/<document_id>`, enforced by a database check.
+Who may see a document is decided by the calling module before it calls here.
+
+ClamAV (`clamav` in the compose file) downloads its signatures on first start, which takes a few
+minutes. Production needs the AWS and R2 settings described in ADR-0009 and `.env.example`.
