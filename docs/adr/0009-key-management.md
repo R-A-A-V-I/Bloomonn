@@ -1,18 +1,33 @@
 # ADR-0009: Key management with AWS KMS
 
-- Status: Proposed
+- Status: Accepted
 - Date: 2026-12-12
+- Deciders: Gurshobit (CTO)
 
 ## Context
 
 [Security.md](../engineering/Security.md) requires managed keys with rotation. A Hostinger VPS has no
-key management service. HR documents already use S3, so an AWS account exists.
+key management service. HR documents already use S3 Mumbai, so the platform needs an AWS account
+regardless. A self-hosted key store (OpenBao on a separate Hostinger VPS) was considered: cheaper, but
+with no hardware-backed root key, and we would own unsealing, backups, patching and availability.
 
-## Decision (proposed)
+## Decision
 
-Use AWS KMS for envelope encryption of sensitive columns and files, with one key per region and
-per-tenant data keys. Application secrets are injected at runtime and never committed.
+- Use AWS KMS for envelope encryption of sensitive columns and files. Services run on Hostinger; only
+  key operations go to AWS.
+- One KMS key per data region (for example `ap-south-1`), with automatic yearly rotation. Data keys
+  are generated per tenant, stored only in wrapped form next to the data, and cached in memory for a
+  short time only.
+- Encryption context on every KMS call includes the tenant ID and the purpose, so a wrapped key from
+  one tenant cannot be unwrapped for another, and CloudTrail records which tenant each use was for.
+- Each service gets its own IAM principal, allowed to use only the keys of the regions it serves.
+- Application secrets are injected at runtime and never committed.
+- Local development uses a local key provider behind the same interface. It refuses to start when
+  `NODE_ENV=production`.
 
-## Open
+## Consequences
 
-Needs CTO approval and AWS account details before workstream 4 uses it.
+- An AWS account, IAM principals and KMS keys are needed before staging and production. Gurshobit is
+  arranging the account (2026-12-12).
+- KMS calls add latency and cost per data key operation; per-tenant data key caching keeps them low.
+- Adding a data region means creating its KMS key first (see [ADR-0007](0007-data-residency.md)).

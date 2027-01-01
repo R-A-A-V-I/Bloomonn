@@ -275,6 +275,46 @@ importers:
         specifier: workspace:*
         version: link:../tsconfig
 
+  packages/service-kit:
+    dependencies:
+      '@bloomonn/grpc':
+        specifier: workspace:*
+        version: link:../grpc
+      '@bloomonn/observability':
+        specifier: workspace:*
+        version: link:../observability
+      '@grpc/grpc-js':
+        specifier: 1.14.7
+        version: 1.14.7
+      '@grpc/proto-loader':
+        specifier: 0.8.1
+        version: 0.8.1
+      '@nestjs/common':
+        specifier: 12.6.3
+        version: 12.6.3(reflect-metadata@0.2.2)(rxjs@7.8.2)
+      '@nestjs/core':
+        specifier: 12.6.3
+        version: 12.6.3(@nestjs/common@12.6.3(reflect-metadata@0.2.2)(rxjs@7.8.2))(@nestjs/microservices@12.6.3)(reflect-metadata@0.2.2)(rxjs@7.8.2)
+      '@nestjs/microservices':
+        specifier: 12.6.3
+        version: 12.6.3(@grpc/grpc-js@1.14.7)(@nestjs/common@12.6.3(reflect-metadata@0.2.2)(rxjs@7.8.2))(@nestjs/core@12.6.3)(reflect-metadata@0.2.2)(rxjs@7.8.2)
+      grpc-health-check:
+        specifier: 2.1.0
+        version: 2.1.0
+      reflect-metadata:
+        specifier: 0.2.2
+        version: 0.2.2
+      rxjs:
+        specifier: 7.8.2
+        version: 7.8.2
+      zod:
+        specifier: 4.6.7
+        version: 4.6.7
+    devDependencies:
+      '@bloomonn/tsconfig':
+        specifier: workspace:*
+        version: link:../tsconfig
+
   packages/tenant-context:
     dependencies:
       zod:
@@ -299,6 +339,58 @@ importers:
         version: link:../tsconfig
 
   packages/tsconfig: {}
+
+  services/tenancy-billing:
+    dependencies:
+      '@bloomonn/contracts':
+        specifier: workspace:*
+        version: link:../../packages/contracts
+      '@bloomonn/db':
+        specifier: workspace:*
+        version: link:../../packages/db
+      '@bloomonn/observability':
+        specifier: workspace:*
+        version: link:../../packages/observability
+      '@bloomonn/service-kit':
+        specifier: workspace:*
+        version: link:../../packages/service-kit
+      '@grpc/grpc-js':
+        specifier: 1.14.7
+        version: 1.14.7
+      '@nestjs/common':
+        specifier: 12.6.3
+        version: 12.6.3(reflect-metadata@0.2.2)(rxjs@7.8.2)
+      '@nestjs/core':
+        specifier: 12.6.3
+        version: 12.6.3(@nestjs/common@12.6.3(reflect-metadata@0.2.2)(rxjs@7.8.2))(@nestjs/microservices@12.6.3)(reflect-metadata@0.2.2)(rxjs@7.8.2)
+      '@nestjs/microservices':
+        specifier: 12.6.3
+        version: 12.6.3(@grpc/grpc-js@1.14.7)(@nestjs/common@12.6.3(reflect-metadata@0.2.2)(rxjs@7.8.2))(@nestjs/core@12.6.3)(reflect-metadata@0.2.2)(rxjs@7.8.2)
+      pg:
+        specifier: 8.23.1
+        version: 8.23.1
+      reflect-metadata:
+        specifier: 0.2.2
+        version: 0.2.2
+      rxjs:
+        specifier: 7.8.2
+        version: 7.8.2
+      zod:
+        specifier: 4.6.7
+        version: 4.6.7
+    devDependencies:
+      '@bloomonn/tsconfig':
+        specifier: workspace:*
+        version: link:../../packages/tsconfig
+      '@grpc/proto-loader':
+        specifier: 0.8.1
+        version: 0.8.1
+      '@types/pg':
+        specifier: 8.23.1
+        version: 8.23.1
+      grpc-health-check:
+        specifier: 2.1.0
+        version: 2.1.0
 
 packages:
 
@@ -509,6 +601,11 @@ packages:
   '@grpc/grpc-js@1.14.7':
     resolution: {integrity: sha512-W4W/fcBMGRVtG6dW2c7cw2mnpS3hvbBd+oQXjh2iYFTZDk1JJmcNqkM5KSaPubQpamlUUurrlb7G1s9NJeERmQ==}
     engines: {node: '>=12.10.0'}
+
+  '@grpc/proto-loader@0.7.15':
+    resolution: {integrity: sha512-tMXdRCfYVixjuFK+Hk0Q1s38gV9zDiDJfWL3h1rv4Qc39oILCu1TRTDt7+fGUI8K4G1Fj125Hx/ru3azECWTyQ==}
+    engines: {node: '>=6'}
+    hasBin: true
 
   '@grpc/proto-loader@0.8.1':
     resolution: {integrity: sha512-wtF6h+DY6M3YaDBPAmvuuA6jV8Sif9MjtOI5euKFWRgCDl5PeDpPsHR9u2l6St5ceY8AZgoNDww5+HvEsXFsGg==}
@@ -1409,6 +1506,9 @@ packages:
   globals@17.15.0:
     resolution: {integrity: sha512-OyBOdPnzu9B2lFpums9/4wcyNHx4haAxY2X5PgO9LqCvXJgKYMMr/1y4TU7om/vTy4eYqRsVes1ZTJEJYKap8Q==}
     engines: {node: '>=18'}
+
+  grpc-health-check@2.1.0:
+    resolution: {integrity: sha512-HH3WjwNtusMTEQAtRelFgsFyNcOdihvpjusNDIrGYfWG8tPNSHqELrSyriIjm70k65YSxetsKG1y4H1L5gi1wQ==}
 
   hashery@1.5.1:
     resolution: {integrity: sha512-iZyKG96/JwPz1N55vj2Ie2vXbhu440zfUfJvSwEqEbeLluk7NnapfGqa7LH0mOsnDxTF85Mx8/dyR6HfqcbmbQ==}
@@ -2357,6 +2457,13 @@ snapshots:
       '@grpc/proto-loader': 0.8.1
       '@js-sdsl/ordered-map': 4.4.2
 
+  '@grpc/proto-loader@0.7.15':
+    dependencies:
+      lodash.camelcase: 4.3.0
+      long: 5.3.2
+      protobufjs: 7.6.6
+      yargs: 17.7.3
+
   '@grpc/proto-loader@0.8.1':
     dependencies:
       lodash.camelcase: 4.3.0
@@ -3220,6 +3327,10 @@ snapshots:
       ini: 6.0.0
 
   globals@17.15.0: {}
+
+  grpc-health-check@2.1.0:
+    dependencies:
+      '@grpc/proto-loader': 0.7.15
 
   hashery@1.5.1:
     dependencies:
