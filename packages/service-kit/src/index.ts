@@ -1,7 +1,9 @@
 export {
   baseServiceEnvShape,
   ConfigError,
+  defineEdgeEnv,
   defineServiceEnv,
+  edgeServiceEnvShape,
   kafkaEnvShape,
   loadConfig,
   mtlsFiles,

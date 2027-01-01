@@ -255,6 +255,28 @@ describe('audit service', () => {
     expect(JSON.parse(stored?.payloadJson ?? '{}')).toMatchObject({ accessToken: '[REDACTED]' });
   }, 60_000);
 
+  it('skips an event already recorded, for example by an earlier consumer group', async () => {
+    const before = (await list(A)).events.length;
+    const [latest] = (await list(A)).events;
+    const db = new Database({
+      connectionString: required('TEST_AUDIT_DB_APP_URL'),
+      cellId: CELL,
+      applicationName: 'audit-it-replay',
+    });
+    try {
+      const replay = runWithTenantContext(ctx(A), () =>
+        createEvent({ eventType: 'documents.document.deleted', schemaVersion: 1, payload: {} }),
+      );
+      const event = { ...replay, eventId: latest?.eventId ?? '' };
+      await runWithTenantContext(ctx(A), () =>
+        db.withTenantTransaction((tx) => audit.service.record(event, tx)),
+      );
+    } finally {
+      await db.close();
+    }
+    expect((await list(A)).events).toHaveLength(before);
+  });
+
   it('pages newest first, filters, and binds cursors to tenant and filter', async () => {
     for (let i = 0; i < 4; i += 1) {
       await publish(A, 'documents.document.download_issued', { documentId: randomUUID() });
