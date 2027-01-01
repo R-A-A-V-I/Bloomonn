@@ -1,13 +1,30 @@
 import { passkey } from '@better-auth/passkey';
 import { sso } from '@better-auth/sso';
 import { betterAuth } from 'better-auth';
-import { APIError, createAuthMiddleware } from 'better-auth/api';
+import { APIError, createAuthMiddleware, getSessionFromCtx } from 'better-auth/api';
 import { emailOTP, twoFactor } from 'better-auth/plugins';
 import type pg from 'pg';
 import type { Logger } from '@bloomonn/observability';
-import { combineAmr, methodForPath } from './amr.js';
+import { combineAmr, isStrong, methodForPath, parseAmr } from './amr.js';
 import type { IdentityConfig } from './config.js';
 import { signInCodeEmail, type EmailSender } from './email.js';
+
+/**
+ * Endpoints that add, change or remove a second factor. Once someone has a strong factor, these
+ * need a session that used one; otherwise access to the mailbox alone would be enough to swap in an
+ * attacker's authenticator or passkey and pass the MFA requirement. A first enrolment (no factor
+ * yet) is allowed from an email-code session: the invitation to the mailbox is the root of trust.
+ */
+const FACTOR_MANAGEMENT_PATHS: ReadonlySet<string> = new Set([
+  '/two-factor/enable',
+  '/two-factor/disable',
+  '/two-factor/get-totp-uri',
+  '/two-factor/generate-backup-codes',
+  '/passkey/generate-register-options',
+  '/passkey/verify-registration',
+  '/passkey/update-passkey',
+  '/passkey/delete-passkey',
+]);
 
 export const AUTH_BASE_PATH = '/v1/auth';
 const OTP_TTL_SECONDS = 300;
@@ -53,13 +70,14 @@ export function createAuth({ config, pool, email, logger }: AuthDependencies) {
     basePath: AUTH_BASE_PATH,
     // The gateway forwards each tenant host; only platform subdomains are accepted.
     baseURL: {
-      allowedHosts: [base, `*.${base}`],
+      // Locally the web app runs on a port (acme.bloomonn.localhost:3000); production has none.
+      allowedHosts: [base, `*.${base}`, ...(production ? [] : [`${base}:*`, `*.${base}:*`])],
       protocol: production ? 'https' : 'auto',
     },
     trustedOrigins: [
       `https://${base}`,
       `https://*.${base}`,
-      ...(production ? [] : [`http://*.${base}`]),
+      ...(production ? [] : [`http://*.${base}`, `http://*.${base}:*`]),
     ],
     telemetry: { enabled: false },
     disabledPaths: DISABLED_PATHS,
@@ -129,6 +147,23 @@ export function createAuth({ config, pool, email, logger }: AuthDependencies) {
           !ctx.path.startsWith('/sso/saml')
         ) {
           throw new APIError('NOT_FOUND');
+        }
+        if (ctx.request && FACTOR_MANAGEMENT_PATHS.has(ctx.path)) {
+          const current = await getSessionFromCtx(ctx);
+          if (!current) return; // the endpoint itself answers 401
+          const user = current.user as { id: string; twoFactorEnabled?: boolean | null };
+          const passkeys = await ctx.context.adapter.count({
+            model: 'passkey',
+            where: [{ field: 'userId', value: user.id }],
+          });
+          const hasFactor = user.twoFactorEnabled === true || passkeys > 0;
+          const amr = parseAmr((current.session as { amr?: unknown }).amr);
+          if (hasFactor && !isStrong(amr)) {
+            throw new APIError('FORBIDDEN', {
+              code: 'STEP_UP_REQUIRED',
+              message: 'Verify with your authenticator app or passkey before changing them.',
+            });
+          }
         }
       }),
     },

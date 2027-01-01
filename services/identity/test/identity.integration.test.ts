@@ -263,6 +263,33 @@ describe('sign-in and step-up', () => {
     expect(principal['grants']).toContainEqual({ permission: 'member:invite', scope: 'tenant' });
   });
 
+  it('needs a second-factor session to change second factors once one exists', async () => {
+    const emailOnly = await signIn(alice);
+    for (const path of [
+      '/two-factor/disable',
+      '/two-factor/generate-backup-codes',
+      '/two-factor/enable',
+    ]) {
+      const refused = await authPost(path, {}, emailOnly);
+      expect(refused.status, path).toBe(403);
+    }
+    const registerOptions = await fetch(`${httpBase}/v1/auth/passkey/generate-register-options`, {
+      headers: {
+        origin: `http://${HOST_A}`,
+        'x-forwarded-host': HOST_A,
+        'x-forwarded-for': CLIENT_IP,
+        cookie: emailOnly,
+      },
+    });
+    expect(registerOptions.status).toBe(403);
+
+    const allowed = await authPost('/two-factor/generate-backup-codes', {}, aliceCookie);
+    expect(allowed.status).toBe(200);
+    expect(
+      ((await allowed.json()) as { backupCodes: string[] }).backupCodes.length,
+    ).toBeGreaterThan(0);
+  });
+
   it('rejects a missing or forged session', async () => {
     await expect(call('resolvePrincipal', TENANT_A, { cookieHeader: '' })).rejects.toMatchObject({
       code: grpc.status.UNAUTHENTICATED,

@@ -1,6 +1,6 @@
 import { readFileSync } from 'node:fs';
 
-export { IdempotentConsumer } from './consumer.js';
+export { IdempotentConsumer, isPermanentFailure } from './consumer.js';
 export type { ConsumerOptions, EventHandler, HandleOutcome, IncomingMessage } from './consumer.js';
 export { KafkaConsumer, KafkaProducer } from './kafka.js';
 export type { KafkaOptions } from './kafka.js';

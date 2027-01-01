@@ -191,6 +191,27 @@ describe('idempotent consumer', () => {
     );
   });
 
+  it('dead-letters an event for another cell without retrying', async () => {
+    const dlq = new RecordingProducer();
+    let calls = 0;
+    const consumer = new IdempotentConsumer(
+      db,
+      dlq,
+      async () => {
+        calls += 1;
+      },
+      { consumerGroup: 'audit-writer', maxAttempts: 5, backoffMs: 1000 },
+    );
+    const event = { ...newEvent(A), cellId: 'cell-elsewhere' };
+    const started = Date.now();
+    expect(
+      await consumer.handle({ topic: 'tenancy.tenant.v1', value: JSON.stringify(event) }),
+    ).toBe('dead_lettered');
+    expect(calls).toBe(0);
+    expect(Date.now() - started).toBeLessThan(1000);
+    expect(dlq.sent[0]?.headers?.['dlq-reason']).toContain('cell-elsewhere');
+  });
+
   it('dead-letters malformed messages without running the handler', async () => {
     const dlq = new RecordingProducer();
     const consumer = new IdempotentConsumer(

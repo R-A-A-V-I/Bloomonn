@@ -1,7 +1,7 @@
 # Architecture
 
 ## Proposed stack
-Next.js/TypeScript web; Flutter mobile; NestJS domain-driven microservices; PostgreSQL transactional data; MongoDB flexible documents where justified; Valkey cache; Kafka events; Socket.IO real-time; Cloudflare R2 object storage; OpenSearch search; Temporal durable workflows; Docker/Kubernetes; OpenTelemetry, Prometheus, Grafana; OIDC/OAuth2 and SAML federation. OpenSearch, Temporal and Kubernetes remain proposed choices requiring ADRs.
+Next.js/TypeScript web; Electron desktop apps reusing the web shell; React Native with Expo for iOS and Android (ADR-0011); NestJS domain-driven microservices; PostgreSQL transactional data; MongoDB flexible documents where justified; Valkey cache; Kafka events; Socket.IO real-time; Cloudflare R2 object storage; OpenSearch search; Temporal durable workflows; Docker/Kubernetes; OpenTelemetry, Prometheus, Grafana; OIDC/OAuth2 and SAML federation. OpenSearch, Temporal and Kubernetes remain proposed choices requiring ADRs.
 
 ## Boundaries
 Control plane owns tenants, provisioning, subscriptions, entitlements and metering. Data plane owns HR domain data. Suggested service groups: identity/access, people/org, time/leave/roster, payroll/benefits/expenses, talent, learning/performance, engagement/support, assets/workplace, documents, workflows/forms, analytics/reporting, integrations, AI gateway. Do not equate every UI module with a deployable service. Split only for ownership, isolation or scale.

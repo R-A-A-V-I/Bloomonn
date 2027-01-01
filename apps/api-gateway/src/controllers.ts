@@ -2,7 +2,7 @@ import { Body, Controller, Get, HttpCode, Inject, Post, Query, Req } from '@nest
 import type { FastifyRequest } from 'fastify';
 import type { Redis } from 'iovalkey';
 import { z } from 'zod';
-import type { GatewayConfig } from './config.js';
+import { tenantOrigin, type GatewayConfig } from './config.js';
 import { Authenticated, Public, RequirePermission, TenantOptional } from './decorators.js';
 import type { IdentityClient } from './identity-client.js';
 import { problem } from './problem.js';
@@ -106,7 +106,7 @@ export class MeController {
           tenantId: tenant?.tenantId,
           slug: tenant?.slug,
           displayName: tenant?.displayName,
-          url: `${this.config.PUBLIC_SCHEME}://${tenant?.slug}.${this.config.PLATFORM_BASE_DOMAIN}`,
+          url: tenantOrigin(this.config, String(tenant?.slug)),
         }))
         .sort((a, b) => String(a.displayName).localeCompare(String(b.displayName))),
     };
@@ -147,7 +147,7 @@ export class InvitationsController {
       email: input.email,
       roleKeys: input.roleKeys,
       organisationName: tenant.displayName,
-      acceptUrl: `${this.config.PUBLIC_SCHEME}://${tenant.slug}.${this.config.PLATFORM_BASE_DOMAIN}/invitations/accept`,
+      acceptUrl: `${tenantOrigin(this.config, tenant.slug)}/invitations/accept`,
     });
   }
 

@@ -10,10 +10,14 @@ export default tseslint.config(
       '**/node_modules/**',
       '**/dist/**',
       '**/.next/**',
+      '**/out/**',
       '**/coverage/**',
       '**/.turbo/**',
       'apps/mobile/**',
       '**/src/gen/**',
+      'apps/web/next-env.d.ts',
+      'apps/web/playwright-report/**',
+      'apps/web/test-results/**',
     ],
   },
   js.configs.recommended,
@@ -38,6 +42,16 @@ export default tseslint.config(
       // NestJS modules are decorated classes with no instance members.
       '@typescript-eslint/no-extraneous-class': ['error', { allowWithDecorator: true }],
     },
+  },
+  {
+    // Browser code: the web app and the component library.
+    files: ['apps/web/src/**', 'packages/ui/src/**'],
+    languageOptions: { globals: { ...globals.browser } },
+  },
+  {
+    // Build and local-server scripts print progress to the terminal.
+    files: ['apps/web/scripts/**', 'scripts/**'],
+    rules: { 'no-console': 'off' },
   },
   prettier,
 );

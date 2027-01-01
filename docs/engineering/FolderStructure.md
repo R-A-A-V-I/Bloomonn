@@ -6,7 +6,8 @@ bloomonn/
     web/                 # Next.js organization and employee workspace
     control-plane/       # internal admin UI
     careers/             # candidate portal
-    mobile/              # Flutter
+    desktop/             # Electron, wraps the web shell (ADR-0011)
+    mobile/              # React Native with Expo, from Phase 3 (ADR-0011)
     api-gateway/         # NestJS
   services/
     identity/

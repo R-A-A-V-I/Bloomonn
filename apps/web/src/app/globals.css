@@ -1,0 +1,25 @@
+@import 'tailwindcss';
+@import '@bloomonn/design-tokens/theme.css';
+@import '@fontsource-variable/figtree/wght.css';
+
+@source '../../../../packages/ui/src';
+
+@layer base {
+  html {
+    background: var(--bn-background);
+    color: var(--bn-text);
+    font-family: var(--bn-font-sans);
+    font-size: 100%;
+    -webkit-font-smoothing: antialiased;
+  }
+  body {
+    min-height: 100dvh;
+    font-size: var(--text-sm);
+    line-height: var(--text-sm--line-height);
+    font-variant-numeric: tabular-nums;
+  }
+  :focus-visible {
+    outline: 2px solid var(--bn-focus);
+    outline-offset: 2px;
+  }
+}

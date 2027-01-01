@@ -1,0 +1,25 @@
+{
+  "name": "@bloomonn/design-tokens",
+  "version": "0.0.0",
+  "private": true,
+  "description": "Bloomonn design tokens: one source for colours, type, spacing, radii and motion, generated as CSS variables and a Tailwind theme, shared by the Next.js web app and the future Electron desktop app.",
+  "type": "module",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "default": "./dist/index.js"
+    },
+    "./theme.css": "./dist/theme.css"
+  },
+  "files": [
+    "dist"
+  ],
+  "scripts": {
+    "build": "tsc -p tsconfig.build.json && node dist/generate.js",
+    "typecheck": "tsc -p tsconfig.json --noEmit",
+    "test": "vitest run --dir src"
+  },
+  "devDependencies": {
+    "@bloomonn/tsconfig": "workspace:*"
+  }
+}

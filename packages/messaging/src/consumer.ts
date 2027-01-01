@@ -1,5 +1,10 @@
-import { deadLetterTopicFor, parseEventEnvelope, type EventEnvelope } from '@bloomonn/contracts';
-import { sql, type Database, type QueryExecutor } from '@bloomonn/db';
+import {
+  AppError,
+  deadLetterTopicFor,
+  parseEventEnvelope,
+  type EventEnvelope,
+} from '@bloomonn/contracts';
+import { CellMismatchError, sql, type Database, type QueryExecutor } from '@bloomonn/db';
 import { runWithTenantContext } from '@bloomonn/tenant-context';
 import type { MessageProducer } from './outbox.js';
 
@@ -21,6 +26,23 @@ export interface ConsumerOptions {
   onDeadLetter?: (message: IncomingMessage, error: unknown) => void;
 }
 
+/**
+ * Failures that retrying cannot fix: the event is for a tenant in another cell, or the handler
+ * rejected it as invalid. These go to the dead-letter topic at once instead of holding up the
+ * partition through every retry.
+ */
+const PERMANENT_CODES: ReadonlySet<string> = new Set([
+  'INVALID_ARGUMENT',
+  'FAILED_PRECONDITION',
+  'PERMISSION_DENIED',
+  'NOT_FOUND',
+]);
+
+export function isPermanentFailure(error: unknown): boolean {
+  if (error instanceof CellMismatchError) return true;
+  return error instanceof AppError && PERMANENT_CODES.has(error.code);
+}
+
 const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
 
 /**
@@ -29,7 +51,8 @@ const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
  * The handler runs in the event's tenant context, in the same database transaction that records the
  * event ID in `processed_events`. If the handler fails, nothing is recorded and the whole
  * transaction rolls back; after `maxAttempts` the raw message goes to the dead-letter topic.
- * Messages that fail validation go straight to the dead-letter topic.
+ * Messages that fail validation, and failures retrying cannot fix (isPermanentFailure), go straight
+ * to the dead-letter topic.
  */
 export class IdempotentConsumer {
   private readonly maxAttempts: number;
@@ -76,7 +99,7 @@ export class IdempotentConsumer {
             }),
         );
       } catch (error) {
-        if (attempt >= this.maxAttempts) {
+        if (attempt >= this.maxAttempts || isPermanentFailure(error)) {
           await this.deadLetter(message, error);
           return 'dead_lettered';
         }
