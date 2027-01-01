@@ -1,10 +1,11 @@
 import { z } from 'zod';
-import { defineServiceEnv } from '@bloomonn/service-kit';
+import { defineServiceEnv, kafkaEnvShape } from '@bloomonn/service-kit';
 
 const dnsName = /^([a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z][a-z0-9-]{0,61}[a-z0-9]$/;
 const hostPort = /^(?:\[[0-9a-fA-F:]+\]|[A-Za-z0-9.-]+):\d{1,5}$/;
 
 export const identityEnvSchema = defineServiceEnv({
+  ...kafkaEnvShape,
   /** Better Auth HTTP API, reached only through the gateway at /v1/auth. */
   AUTH_HTTP_BIND_ADDRESS: z.string().regex(hostPort, 'host:port').default('127.0.0.1:50072'),
   /** Tenants live at `<slug>.<PLATFORM_BASE_DOMAIN>`. Also the passkey relying party ID. */

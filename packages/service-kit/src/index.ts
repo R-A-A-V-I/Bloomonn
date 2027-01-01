@@ -2,6 +2,7 @@ export {
   baseServiceEnvShape,
   ConfigError,
   defineServiceEnv,
+  kafkaEnvShape,
   loadConfig,
   mtlsFiles,
 } from './config.js';

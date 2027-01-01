@@ -1,0 +1,56 @@
+syntax = "proto3";
+
+// Audit service (Phase 1, workstream 4): an append-only, tamper-evident record of every event,
+// per tenant. Events arrive from Kafka; this API only reads.
+package platform.audit.v1;
+
+message AuditEvent {
+  // Position in the tenant's chain, from 1.
+  int64 seq = 1;
+  string event_id = 2;
+  string event_type = 3;
+  int32 schema_version = 4;
+  string occurred_at = 5;
+  string recorded_at = 6;
+  // "user", "service" or "system".
+  string actor_type = 7;
+  string actor_id = 8;
+  string correlation_id = 9;
+  // Event payload as JSON, with sensitive keys redacted.
+  string payload_json = 10;
+  // Hex SHA-256 over the previous hash and this entry.
+  string hash = 11;
+}
+
+message ListAuditEventsRequest {
+  // 1 to 100; zero means 25.
+  int32 page_size = 1;
+  // Empty for the first page; otherwise next_page_token from the previous response.
+  string page_token = 4;
+  // Optional, for example "identity." or "documents.document.".
+  string event_type_prefix = 2;
+  // Optional exact actor ID.
+  string actor_id = 3;
+}
+
+message ListAuditEventsResponse {
+  // Newest first.
+  repeated AuditEvent events = 1;
+  // Empty when there are no more pages.
+  string next_page_token = 2;
+}
+
+message VerifyAuditChainRequest {}
+
+message VerifyAuditChainResponse {
+  bool valid = 1;
+  int64 checked_count = 2;
+  // First entry whose hash does not match, or 0 when valid.
+  int64 first_invalid_seq = 3;
+}
+
+service AuditService {
+  // Callers must hold audit:read; the gateway checks it.
+  rpc ListAuditEvents(ListAuditEventsRequest) returns (ListAuditEventsResponse);
+  rpc VerifyAuditChain(VerifyAuditChainRequest) returns (VerifyAuditChainResponse);
+}

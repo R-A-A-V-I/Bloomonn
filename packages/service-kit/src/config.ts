@@ -35,6 +35,22 @@ export const baseServiceEnvShape = {
   GRPC_INSECURE_LOCAL: flag,
 } as const;
 
+/** Settings for services that publish or consume events. Spread into `defineServiceEnv`. */
+export const kafkaEnvShape = {
+  /** Comma-separated host:port list. */
+  KAFKA_BROKERS: z
+    .string()
+    .transform((value) =>
+      value
+        .split(',')
+        .map((broker) => broker.trim())
+        .filter(Boolean),
+    )
+    .pipe(z.array(z.string().regex(hostPort, 'host:port')).min(1)),
+  /** 1 locally, 3 in production. */
+  KAFKA_REPLICATION_FACTOR: z.coerce.number().int().min(1).max(5).default(1),
+} as const;
+
 type BaseShape = typeof baseServiceEnvShape;
 export type BaseServiceConfig = z.infer<z.ZodObject<BaseShape>>;
 

@@ -2,7 +2,9 @@ import type { Server } from 'node:http';
 import { dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import pg from 'pg';
+import { EVENT_TOPICS } from '@bloomonn/contracts';
 import { Database } from '@bloomonn/db';
+import { startOutboxPublisher } from '@bloomonn/messaging';
 import type { Logger } from '@bloomonn/observability';
 import { createGrpcService, type GrpcService } from '@bloomonn/service-kit';
 import { IdentityModule } from './app.module.js';
@@ -72,6 +74,7 @@ export async function createIdentityService(
   });
   const http = createAuthHttpServer(auth, logger, config.PLATFORM_BASE_DOMAIN);
   const httpAddress = options.httpAddress ?? config.AUTH_HTTP_BIND_ADDRESS;
+  let publisher: Awaited<ReturnType<typeof startOutboxPublisher>> | undefined;
 
   return {
     grpc,
@@ -79,12 +82,22 @@ export async function createIdentityService(
     auth,
     identity,
     async start() {
+      publisher = await startOutboxPublisher({
+        database: db,
+        brokers: config.KAFKA_BROKERS,
+        clientId: SERVICE_NAME,
+        replicationFactor: config.KAFKA_REPLICATION_FACTOR,
+        topics: EVENT_TOPICS.identity,
+        onError: (error) => logger.error({ err: error }, 'outbox relay error'),
+        onFailedEvent: (eventId) => logger.error({ eventId }, 'outbox event failed permanently'),
+      });
       await listen(http, httpAddress);
       await grpc.start();
       logger.info({ httpAddress }, 'auth HTTP API listening');
     },
     async stop() {
       await close(http);
+      await publisher?.stop();
       await grpc.shutdown();
       await authPool.end();
     },

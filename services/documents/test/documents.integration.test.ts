@@ -167,6 +167,7 @@ beforeAll(async () => {
     CELL_ID: CELL,
     DATABASE_URL: required('TEST_DOCUMENTS_DB_APP_URL'),
     GRPC_INSECURE_LOCAL: 'true',
+    KAFKA_BROKERS: required('TEST_KAFKA_BROKERS'),
     TENANCY_GRPC_ADDRESS: `127.0.0.1:${tenancyPort}`,
     GENERAL_STORAGE_ENDPOINT: endpoint,
     GENERAL_STORAGE_REGION: 'us-east-1',

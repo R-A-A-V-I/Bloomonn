@@ -104,3 +104,34 @@ Who may see a document is decided by the calling module before it calls here.
 
 ClamAV (`clamav` in the compose file) downloads its signatures on first start, which takes a few
 minutes. Production needs the AWS and R2 settings described in ADR-0009 and `.env.example`.
+
+## Events: outbox relay and topics
+
+A service that writes events adds them to its `outbox_events` table in the same transaction as the
+change. On start it calls `startOutboxPublisher` (`@bloomonn/messaging`), which creates its topics
+if missing (broker auto-creation is off), connects an idempotent producer and relays the outbox to
+Kafka until shutdown. Settings: `KAFKA_BROKERS` and `KAFKA_REPLICATION_FACTOR` (1 locally, 3 in
+production), from `kafkaEnvShape` in the service kit.
+
+Every topic is listed in `EVENT_TOPICS` (`@bloomonn/contracts`). A new event type is added there in
+the same change that first publishes it, so the audit service subscribes to it.
+
+## Audit service
+
+`services/audit` consumes every topic in `EVENT_TOPICS` (consumer group `AUDIT_CONSUMER_GROUP`)
+into `audit_events`, one hash chain per tenant:
+
+- Each entry stores the event's type, actor, correlation ID, time and redacted payload, numbered
+  from 1 with no gaps. `hash = SHA-256(prev_hash || canonical JSON of the entry)`.
+- The runtime role can only insert and read. A trigger refuses UPDATE, DELETE and TRUNCATE for every
+  role, including the owner.
+- A redelivered event is recorded once (`processed_events`). An event that cannot be parsed or
+  recorded after 5 attempts goes to `<topic>.dlq.<group>`; only its topic and the reason are logged.
+- `ListAuditEvents` returns the caller's tenant only, newest first, with an optional event type
+  prefix or actor filter. Page tokens are signed (`PAGE_CURSOR_SECRET`) and bound to the tenant and
+  filters. The gateway admits only callers with `audit:read`.
+- `VerifyAuditChain` recomputes the tenant's chain and reports the first entry that was changed or
+  removed. Run it for every tenant after any restore, and as part of the access review.
+
+Payloads carry IDs rather than personal data, so an erasure request is handled in the owning
+service and the audit chain stays intact.

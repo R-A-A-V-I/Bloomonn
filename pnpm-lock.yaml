@@ -343,6 +343,67 @@ importers:
 
   packages/tsconfig: {}
 
+  services/audit:
+    dependencies:
+      '@bloomonn/contracts':
+        specifier: workspace:*
+        version: link:../../packages/contracts
+      '@bloomonn/db':
+        specifier: workspace:*
+        version: link:../../packages/db
+      '@bloomonn/messaging':
+        specifier: workspace:*
+        version: link:../../packages/messaging
+      '@bloomonn/observability':
+        specifier: workspace:*
+        version: link:../../packages/observability
+      '@bloomonn/service-kit':
+        specifier: workspace:*
+        version: link:../../packages/service-kit
+      '@bloomonn/tenant-context':
+        specifier: workspace:*
+        version: link:../../packages/tenant-context
+      '@grpc/grpc-js':
+        specifier: 1.14.7
+        version: 1.14.7
+      '@nestjs/common':
+        specifier: 12.6.3
+        version: 12.6.3(reflect-metadata@0.2.2)(rxjs@7.8.2)
+      '@nestjs/core':
+        specifier: 12.6.3
+        version: 12.6.3(@nestjs/common@12.6.3(reflect-metadata@0.2.2)(rxjs@7.8.2))(@nestjs/microservices@12.6.3)(reflect-metadata@0.2.2)(rxjs@7.8.2)
+      '@nestjs/microservices':
+        specifier: 12.6.3
+        version: 12.6.3(@grpc/grpc-js@1.14.7)(@nestjs/common@12.6.3(reflect-metadata@0.2.2)(rxjs@7.8.2))(@nestjs/core@12.6.3)(reflect-metadata@0.2.2)(rxjs@7.8.2)
+      reflect-metadata:
+        specifier: 0.2.2
+        version: 0.2.2
+      rxjs:
+        specifier: 7.8.2
+        version: 7.8.2
+      zod:
+        specifier: 4.6.7
+        version: 4.6.7
+    devDependencies:
+      '@bloomonn/grpc':
+        specifier: workspace:*
+        version: link:../../packages/grpc
+      '@bloomonn/tsconfig':
+        specifier: workspace:*
+        version: link:../../packages/tsconfig
+      '@confluentinc/kafka-javascript':
+        specifier: 1.11.1
+        version: 1.11.1
+      '@grpc/proto-loader':
+        specifier: 0.8.1
+        version: 0.8.1
+      '@types/pg':
+        specifier: 8.23.1
+        version: 8.23.1
+      pg:
+        specifier: 8.23.1
+        version: 8.23.1
+
   services/documents:
     dependencies:
       '@aws-sdk/client-s3':
