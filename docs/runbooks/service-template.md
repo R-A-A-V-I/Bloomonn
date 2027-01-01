@@ -59,3 +59,28 @@ The seed tool is the only way to add tenants until provisioning (Phase 2). It re
   them. The runtime role can only read them.
 - Data regions must be live (`DATA_REGIONS` in `@bloomonn/contracts`). A region goes live only once
   its bucket and KMS key exist (ADR-0007, ADR-0009).
+
+## Identity service
+
+`services/identity` runs two listeners: gRPC for other services (`GRPC_BIND_ADDRESS`) and Better
+Auth's HTTP API for the gateway (`AUTH_HTTP_BIND_ADDRESS`, paths under `/v1/auth`). Both must be
+private; the gateway terminates TLS and sets `X-Forwarded-Host`, `X-Forwarded-Proto` and
+`X-Forwarded-For` (replacing any client-supplied values, since rate limits key on the client
+address).
+
+```bash
+cd services/identity
+cp .env.example .env        # set AUTH_SECRET (openssl rand -hex 32) and the passwords
+set -a; . ./.env; set +a
+pnpm build && pnpm migrate
+pnpm bootstrap-tenant --tenant-id <id from the tenancy seed> --cell cell-local-1 \
+  --owner-email owner@example.test --owner-name "Owner"
+pnpm start
+```
+
+Sign-in codes arrive in Mailpit at http://127.0.0.1:8025. Production sends through Resend
+(`EMAIL_TRANSPORT=resend`, `RESEND_API_KEY`); the service refuses SMTP in production.
+
+Sign-in flow for a client: `POST /v1/auth/email-otp/send-verification-otp` `{email, type:"sign-in"}`,
+then `POST /v1/auth/sign-in/email-otp` `{email, otp}`. Owners and admins then step up with
+`/v1/auth/two-factor/verify-totp` or a passkey before their roles apply.

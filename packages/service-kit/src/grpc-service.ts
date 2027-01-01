@@ -7,6 +7,7 @@ import { HealthImplementation } from 'grpc-health-check';
 import { createServerCredentials, TenantContextInterceptor } from '@bloomonn/grpc';
 import type { Logger } from '@bloomonn/observability';
 import { mtlsFiles, type BaseServiceConfig } from './config.js';
+import { ErrorLoggingInterceptor } from './error-logging.js';
 import { NestLoggerAdapter } from './nest-logger.js';
 
 export interface GrpcServiceOptions {
@@ -71,8 +72,10 @@ export async function createGrpcService(options: GrpcServiceOptions): Promise<Gr
       onLoadPackageDefinition: (_pkg: unknown, server: Server) => health.addToServer(server),
     },
   });
+  // Outer: tenant context and safe error mapping. Inner: logs the raw error first.
   app.useGlobalInterceptors(
     new TenantContextInterceptor({ contextFreeMethods: options.contextFreeMethods ?? [] }),
+    new ErrorLoggingInterceptor(logger),
   );
   app.enableShutdownHooks();
 

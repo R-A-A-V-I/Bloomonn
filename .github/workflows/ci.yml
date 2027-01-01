@@ -72,6 +72,8 @@ jobs:
           set -a; . infra/docker/.env; set +a
           export TEST_DB_OWNER_URL="postgres://tenancy_owner:${SERVICE_ROLE_PASSWORD}@127.0.0.1:5432/tenancy"
           export TEST_DB_APP_URL="postgres://tenancy_app:${SERVICE_ROLE_PASSWORD}@127.0.0.1:5432/tenancy"
+          export TEST_IDENTITY_DB_OWNER_URL="postgres://identity_owner:${SERVICE_ROLE_PASSWORD}@127.0.0.1:5432/identity"
+          export TEST_IDENTITY_DB_APP_URL="postgres://identity_app:${SERVICE_ROLE_PASSWORD}@127.0.0.1:5432/identity"
           export TEST_KAFKA_BROKERS=127.0.0.1:9092
           pnpm test:integration
       - name: Stop services

@@ -19,6 +19,7 @@
     "test": "vitest run --dir src"
   },
   "dependencies": {
+    "@bloomonn/contracts": "workspace:*",
     "@bloomonn/grpc": "workspace:*",
     "@bloomonn/observability": "workspace:*",
     "@grpc/grpc-js": "1.14.7",
