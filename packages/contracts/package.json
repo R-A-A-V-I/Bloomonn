@@ -2,7 +2,7 @@
   "name": "@bloomonn/contracts",
   "version": "0.0.0",
   "private": true,
-  "description": "Service contracts: protobuf for internal gRPC, the Kafka event envelope, the error catalogue and pagination cursors (ADR-0003).",
+  "description": "Service contracts: protobuf for internal gRPC, OpenAPI for the public REST API, the Kafka event envelope, the error catalogue and pagination cursors (ADR-0003).",
   "type": "module",
   "exports": {
     ".": {
@@ -13,11 +13,13 @@
       "types": "./dist/gen/*.d.ts",
       "default": "./dist/gen/*.js"
     },
-    "./proto/*": "./proto/*"
+    "./proto/*": "./proto/*",
+    "./openapi/*": "./openapi/*"
   },
   "files": [
     "dist",
-    "proto"
+    "proto",
+    "openapi"
   ],
   "scripts": {
     "generate": "buf generate",

@@ -1,0 +1,42 @@
+{
+  "name": "@bloomonn/api-gateway",
+  "version": "0.0.0",
+  "private": true,
+  "description": "Public REST API (/v1): resolves the tenant from the host, checks the session and permissions through identity, applies rate limits and CSRF rules, and calls the services over gRPC.",
+  "type": "module",
+  "scripts": {
+    "build": "tsc -p tsconfig.build.json",
+    "typecheck": "tsc -p tsconfig.json --noEmit",
+    "test": "vitest run --dir src",
+    "test:integration": "vitest run --dir test",
+    "start": "node dist/main.js"
+  },
+  "dependencies": {
+    "@bloomonn/authz": "workspace:*",
+    "@bloomonn/contracts": "workspace:*",
+    "@bloomonn/grpc": "workspace:*",
+    "@bloomonn/observability": "workspace:*",
+    "@bloomonn/service-kit": "workspace:*",
+    "@bloomonn/tenant-context": "workspace:*",
+    "@fastify/reply-from": "12.9.2",
+    "@grpc/grpc-js": "1.14.7",
+    "@grpc/proto-loader": "0.8.1",
+    "@nestjs/common": "12.6.3",
+    "@nestjs/core": "12.6.3",
+    "@nestjs/platform-fastify": "12.6.3",
+    "fastify": "5.12.8",
+    "iovalkey": "0.4.0",
+    "reflect-metadata": "0.2.2",
+    "rxjs": "7.8.2",
+    "zod": "4.6.7"
+  },
+  "devDependencies": {
+    "@bloomonn/audit": "workspace:*",
+    "@bloomonn/db": "workspace:*",
+    "@bloomonn/identity": "workspace:*",
+    "@bloomonn/tenancy-billing": "workspace:*",
+    "@bloomonn/tsconfig": "workspace:*",
+    "@types/pg": "8.23.1",
+    "pg": "8.23.1"
+  }
+}

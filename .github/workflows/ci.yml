@@ -62,11 +62,11 @@ jobs:
           node-version-file: .nvmrc
           cache: pnpm
       - run: pnpm install --frozen-lockfile
-      - name: Start PostgreSQL, Kafka and object storage
+      - name: Start PostgreSQL, Valkey, Kafka and object storage
         working-directory: infra/docker
         run: |
           cp .env.example .env
-          docker compose up -d --wait --wait-timeout 180 postgres kafka object-storage
+          docker compose up -d --wait --wait-timeout 180 postgres valkey kafka object-storage
           docker compose run --rm object-storage-init
       - name: Run integration tests
         run: |
@@ -83,6 +83,7 @@ jobs:
           export TEST_OBJECT_STORAGE_ACCESS_KEY="${OBJECT_STORAGE_ACCESS_KEY}"
           export TEST_OBJECT_STORAGE_SECRET_KEY="${OBJECT_STORAGE_SECRET_KEY}"
           export TEST_KAFKA_BROKERS=127.0.0.1:9092
+          export TEST_VALKEY_URL="redis://:$(node -p 'encodeURIComponent(process.argv[1])' "${VALKEY_PASSWORD}")@127.0.0.1:6379/0"
           pnpm test:integration
       - name: Stop services
         if: always()

@@ -55,6 +55,9 @@ export class AuditService {
    */
   async record(event: EventEnvelope, tx: QueryExecutor): Promise<void> {
     const head = await auditLog.lockHead(tx, GENESIS_HASH);
+    // Already recorded, for example by an earlier consumer group or after an offset reset. Checked
+    // under the head lock, so two consumers cannot both append it.
+    if (await auditLog.contains(tx, event.eventId)) return;
     const fields: ChainedEntry = {
       seq: head.lastSeq + 1,
       eventId: event.eventId,

@@ -135,3 +135,32 @@ into `audit_events`, one hash chain per tenant:
 
 Payloads carry IDs rather than personal data, so an erasure request is handled in the owning
 service and the audit chain stays intact.
+
+## API gateway
+
+`services/api-gateway` (NestJS on Fastify) is the only public entry point. The REST contract is
+`packages/contracts/openapi/gateway.v1.json`; a unit test keeps it in step with the routes.
+
+Every request, in order:
+
+1. **Edge** (before routing): a correlation ID (the client's if well-formed, otherwise new), security
+   headers, a valid Host, a per-network rate limit (IPv4 address or IPv6 /64), a stricter one on
+   `/v1/auth`, the same-origin check for state-changing requests, then the tenant. On an organisation
+   address the tenant comes from the registry; `x-tenant-id` must match or be left out. On the
+   platform host an API client may pick a tenant with `x-tenant-id`. Unknown hosts and tenants in
+   other cells get 404; inactive organisations get 422.
+2. **Guard**: a per-tenant rate limit, then the route's rule. Every route declares `@Public`,
+   `@Authenticated` or `@RequirePermission`, and a route without one is refused. For the last two
+   the session cookie goes to identity `ResolvePrincipal`, which checks membership and drops
+   privileged roles until the session has a second factor.
+3. **Handler** runs in the tenant context, with the person as actor, so every upstream gRPC call
+   carries it.
+
+`/v1/auth/*` streams to identity's Better Auth API. The gateway removes any forwarding headers the
+client sent and sets `X-Forwarded-For/Host/Proto` itself from what it verified. `TRUSTED_PROXIES`
+must list the load balancer and the Cloudflare ranges in production, or client IPs (and therefore
+rate limits) are wrong. Only SAML callbacks skip the same-origin check; they are signed by the
+identity provider.
+
+Rate-limit counters live in Valkey (`rl:<cell>:<bucket>:<subject>:<window>`). If Valkey is
+unreachable each instance falls back to local counters and logs a warning once a minute.

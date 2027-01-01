@@ -44,6 +44,14 @@ export const auditLog = {
     return { lastSeq: head.last_seq, lastHash: head.last_hash };
   },
 
+  async contains(tx: QueryExecutor, eventId: string): Promise<boolean> {
+    const row = await tx.maybeOne(
+      z.object({ found: z.literal(1) }),
+      sql`SELECT 1 AS found FROM audit_events WHERE tenant_id = ${currentTenant} AND event_id = ${eventId}`,
+    );
+    return row !== undefined;
+  },
+
   async head(tx: QueryExecutor): Promise<{ lastSeq: number; lastHash: Buffer } | undefined> {
     const head = await tx.maybeOne(
       headRow,
