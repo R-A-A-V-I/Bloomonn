@@ -19,7 +19,7 @@
     "test": "vitest run --dir src --passWithNoTests"
   },
   "dependencies": {
-    "intl-messageformat": "12.2.1"
+    "intl-messageformat": "12.2.2"
   },
   "devDependencies": {
     "@bloomonn/tsconfig": "workspace:*"
