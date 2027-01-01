@@ -12,7 +12,7 @@ pnpm with Turborepo and Nx.
 
 ## Decision
 
-Use pnpm workspaces with Turborepo. Flutter keeps its own tooling inside `apps/mobile`.
+Use pnpm workspaces with Turborepo. Client apps are TypeScript too (Next.js web, Electron desktop, React Native phones; [ADR-0011](0011-client-apps-nextjs-and-electron.md)).
 
 ## Alternatives considered
 

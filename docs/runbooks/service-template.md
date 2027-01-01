@@ -138,7 +138,7 @@ service and the audit chain stays intact.
 
 ## API gateway
 
-`services/api-gateway` (NestJS on Fastify) is the only public entry point. The REST contract is
+`apps/api-gateway` (NestJS on Fastify) is the only public entry point. The REST contract is
 `packages/contracts/openapi/gateway.v1.json`; a unit test keeps it in step with the routes.
 
 Every request, in order:

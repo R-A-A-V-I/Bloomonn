@@ -1,0 +1,6 @@
+public/brand/
+out/
+next-env.d.ts
+test-results/
+playwright-report/
+test-results-run.json

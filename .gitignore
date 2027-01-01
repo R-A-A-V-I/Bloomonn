@@ -166,3 +166,6 @@ out
 .env.*
 !.env.example
 .DS_Store
+
+# Local stack state (generated secrets)
+.local/

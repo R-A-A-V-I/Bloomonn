@@ -1,0 +1,10 @@
+{
+  "extends": "@bloomonn/tsconfig/base.json",
+  "compilerOptions": {
+    "rootDir": ".",
+    "lib": ["DOM", "DOM.Iterable", "ES2023"],
+    "jsx": "react-jsx",
+    "types": []
+  },
+  "include": ["src"]
+}

@@ -90,6 +90,47 @@ jobs:
         working-directory: infra/docker
         run: docker compose down -v
 
+  browser:
+    name: Web app browser tests with accessibility scans
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version-file: .nvmrc
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - name: Start PostgreSQL, Valkey, Kafka and Mailpit
+        working-directory: infra/docker
+        run: |
+          cp .env.example .env
+          docker compose up -d --wait --wait-timeout 180 postgres valkey kafka mailpit
+      - run: pnpm build
+      - name: Install Chromium for Playwright
+        run: pnpm --filter @bloomonn/web exec playwright install --with-deps chromium
+      - name: Start the stack with the two-tenant demo
+        run: |
+          nohup node scripts/local-stack.mjs --demo > local-stack.log 2>&1 &
+          for _ in $(seq 1 60); do
+            if curl -fsS -o /dev/null http://127.0.0.1:8080/readyz && curl -fsS -o /dev/null http://127.0.0.1:3000/sign-in; then exit 0; fi
+            sleep 2
+          done
+          cat local-stack.log
+          exit 1
+      - name: Browser tests
+        run: pnpm --filter @bloomonn/web test:e2e
+      - name: Stack log on failure
+        if: failure()
+        run: tail -n 300 local-stack.log
+      - name: Stop services
+        if: always()
+        working-directory: infra/docker
+        run: docker compose down -v
+
   local-environment:
     name: Local environment boots and passes smoke checks
     runs-on: ubuntu-24.04

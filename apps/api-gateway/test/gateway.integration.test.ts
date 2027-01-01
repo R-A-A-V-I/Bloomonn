@@ -40,7 +40,7 @@ function required(name: string): string {
 }
 
 const here = dirname(fileURLToPath(import.meta.url));
-const services = join(here, '..', '..');
+const services = join(here, '..', '..', '..', 'services');
 const suffix = randomBytes(4).toString('hex');
 const BASE = 'bloomonn.test';
 const CELL = 'cell-test';

@@ -18,7 +18,7 @@ starts, never as empty placeholders.
 
 | Path        | Contents                                                                                      |
 | ----------- | --------------------------------------------------------------------------------------------- |
-| `apps/`     | Next.js web apps, Flutter mobile app, API gateway                                             |
+| `apps/`     | Next.js web apps, Electron desktop and React Native phone apps (later), API gateway           |
 | `services/` | NestJS microservices, talking over gRPC ([ADR-0003](docs/adr/0003-microservices-and-grpc.md)) |
 | `packages/` | Shared libraries: contracts, authz, db, design tokens, UI, observability, test utilities      |
 | `packs/`    | Regional and industry configuration packs                                                     |
@@ -38,6 +38,8 @@ pnpm format:check
 ```
 
 Local services (PostgreSQL, Valkey, Kafka, object storage, mail capture and observability):
-see [the local environment runbook](docs/runbooks/local-environment.md).
+see [the local environment runbook](docs/runbooks/local-environment.md). To run every service and
+the web app with a two-tenant demo, `node scripts/local-stack.mjs --demo`; see
+[the web app runbook](docs/runbooks/web-app.md).
 
 Commits follow [Conventional Commits](https://www.conventionalcommits.org/), checked by a commit hook.
