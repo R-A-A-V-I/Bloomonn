@@ -1,0 +1,31 @@
+{
+  "name": "@bloomonn/isolation-tests",
+  "version": "0.0.0",
+  "private": true,
+  "description": "Cross-tenant isolation suite (Phase 1 exit gate): every public route, sessions, cursors, invitations, rate-limit keys, event keys, gRPC context and row-level security, tested with two tenants against the real services.",
+  "type": "module",
+  "scripts": {
+    "typecheck": "tsc -p tsconfig.json --noEmit",
+    "test:integration": "vitest run --dir test"
+  },
+  "devDependencies": {
+    "@bloomonn/api-gateway": "workspace:*",
+    "@bloomonn/audit": "workspace:*",
+    "@bloomonn/contracts": "workspace:*",
+    "@bloomonn/db": "workspace:*",
+    "@bloomonn/documents": "workspace:*",
+    "@bloomonn/grpc": "workspace:*",
+    "@bloomonn/identity": "workspace:*",
+    "@bloomonn/observability": "workspace:*",
+    "@bloomonn/service-kit": "workspace:*",
+    "@bloomonn/tenancy-billing": "workspace:*",
+    "@bloomonn/tenant-context": "workspace:*",
+    "@bloomonn/tsconfig": "workspace:*",
+    "@grpc/grpc-js": "1.14.7",
+    "@grpc/proto-loader": "0.8.1",
+    "@types/pg": "8.23.1",
+    "iovalkey": "0.4.0",
+    "pg": "8.23.1",
+    "reflect-metadata": "0.2.2"
+  }
+}
