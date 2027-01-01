@@ -1,0 +1,96 @@
+syntax = "proto3";
+
+// Identity service (Phase 1, workstream 4): sessions, tenant memberships, roles and invitations.
+// Sign-in itself is Better Auth's HTTP API, proxied by the gateway at /v1/auth (ADR-0004).
+//
+// Calls made on behalf of a person carry the browser's Cookie header, and identity authenticates the
+// person itself. It never trusts a user ID from the caller.
+package platform.identity.v1;
+
+message User {
+  string user_id = 1;
+  string email = 2;
+  string name = 3;
+}
+
+message Session {
+  string session_id = 1;
+  // RFC 3339, UTC.
+  string expires_at = 2;
+  // Authentication methods used (RFC 8176), for example ["otp", "totp"].
+  repeated string amr = 3;
+  // True when the session used a strong second factor (passkey, authenticator app, backup code).
+  bool mfa_satisfied = 4;
+}
+
+// A permission at a scope. Scope is "self", "reports" or "tenant".
+message Grant {
+  string permission = 1;
+  string scope = 2;
+}
+
+message ResolvePrincipalRequest {
+  // The request's Cookie header, forwarded unchanged by the gateway.
+  string cookie_header = 1;
+}
+
+message ResolvePrincipalResponse {
+  User user = 1;
+  Session session = 2;
+  repeated string role_keys = 3;
+  // Effective grants. Grants of privileged roles are left out until the session has MFA.
+  repeated Grant grants = 4;
+  // True when privileged roles were left out because the session lacks MFA.
+  bool step_up_required = 5;
+}
+
+message ListUserTenantsRequest {
+  string cookie_header = 1;
+}
+
+message UserTenant {
+  string tenant_id = 1;
+  // "active" or "suspended".
+  string status = 2;
+}
+
+message ListUserTenantsResponse {
+  repeated UserTenant tenants = 1;
+}
+
+message CreateInvitationRequest {
+  string cookie_header = 1;
+  string email = 2;
+  // Role keys to give on acceptance. The inviter must hold every grant of these roles.
+  repeated string role_keys = 3;
+  // Shown in the email, for example "Acme Corp".
+  string organisation_name = 4;
+  // https URL on the tenant's host that the email links to; the token is appended as ?token=.
+  string accept_url = 5;
+}
+
+message CreateInvitationResponse {
+  string invitation_id = 1;
+  string expires_at = 2;
+}
+
+message AcceptInvitationRequest {
+  string cookie_header = 1;
+  string token = 2;
+}
+
+message AcceptInvitationResponse {
+  repeated string role_keys = 1;
+}
+
+service IdentityService {
+  // Authenticates the session and returns the person's membership in the current tenant.
+  // UNAUTHENTICATED without a valid session; PERMISSION_DENIED without an active membership.
+  rpc ResolvePrincipal(ResolvePrincipalRequest) returns (ResolvePrincipalResponse);
+  // Tenants the signed-in person belongs to, for the tenant switcher. Runs without tenant context.
+  rpc ListUserTenants(ListUserTenantsRequest) returns (ListUserTenantsResponse);
+  // Needs member:invite. Emails a single-use link valid for 7 days.
+  rpc CreateInvitation(CreateInvitationRequest) returns (CreateInvitationResponse);
+  // The signed-in person's verified email must match the invitation.
+  rpc AcceptInvitation(AcceptInvitationRequest) returns (AcceptInvitationResponse);
+}

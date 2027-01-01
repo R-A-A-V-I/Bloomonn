@@ -1,18 +1,38 @@
+# Grouped, monthly updates: a few PRs a month instead of one per package.
+# Major versions are ignored here and done as deliberate upgrades (for example PostgreSQL majors).
 version: 2
 updates:
   - package-ecosystem: npm
     directory: /
     schedule:
-      interval: weekly
-    open-pull-requests-limit: 10
+      interval: monthly
+    open-pull-requests-limit: 5
+    ignore:
+      - dependency-name: '*'
+        update-types: ['version-update:semver-major']
     groups:
+      nestjs:
+        patterns: ['@nestjs/*']
+      opentelemetry:
+        patterns: ['@opentelemetry/*']
       dev-tooling:
         dependency-type: development
+      runtime:
+        dependency-type: production
   - package-ecosystem: github-actions
     directory: /
     schedule:
-      interval: weekly
+      interval: monthly
+    groups:
+      actions:
+        patterns: ['*']
   - package-ecosystem: docker-compose
     directory: /infra/docker
     schedule:
-      interval: weekly
+      interval: monthly
+    ignore:
+      - dependency-name: '*'
+        update-types: ['version-update:semver-major']
+    groups:
+      images:
+        patterns: ['*']
