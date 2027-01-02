@@ -1,7 +1,7 @@
 import { NestFactory } from '@nestjs/core';
 import { FastifyAdapter, type NestFastifyApplication } from '@nestjs/platform-fastify';
 import { Redis } from 'iovalkey';
-import { createClientCredentials } from '@bloomonn/grpc';
+import { createClientCredentials, GrpcUpstream } from '@bloomonn/grpc';
 import type { Logger } from '@bloomonn/observability';
 import { mtlsFiles, NestLoggerAdapter } from '@bloomonn/service-kit';
 import { GatewayModule } from './app.module.js';
@@ -11,7 +11,6 @@ import { registerEdge } from './edge.js';
 import { IdentityClient } from './identity-client.js';
 import { MemoryRateLimiter, ResilientRateLimiter, ValkeyRateLimiter } from './rate-limit.js';
 import { TenantDirectory } from './tenants.js';
-import { GrpcUpstream } from './upstream.js';
 
 const PROTO = '@bloomonn/contracts/proto/platform';
 
@@ -41,6 +40,19 @@ export async function createGateway(
   const tenancy = new GrpcUpstream(
     `${PROTO}/tenancy/v1/tenancy.proto`,
     'platform.tenancy.v1.TenantRegistryService',
+    config.TENANCY_GRPC_ADDRESS,
+    credentials,
+  );
+  // Billing and the control plane live in the tenancy service.
+  const billing = new GrpcUpstream(
+    `${PROTO}/billing/v1/billing.proto`,
+    'platform.billing.v1.BillingService',
+    config.TENANCY_GRPC_ADDRESS,
+    credentials,
+  );
+  const controlPlane = new GrpcUpstream(
+    `${PROTO}/controlplane/v1/controlplane.proto`,
+    'platform.controlplane.v1.ControlPlaneService',
     config.TENANCY_GRPC_ADDRESS,
     credentials,
   );
@@ -85,12 +97,15 @@ export async function createGateway(
       logger,
       identity: new IdentityClient(identityUpstream),
       audit,
+      billing,
+      controlPlane,
       tenants,
       limiter,
       valkey,
     }),
     adapter,
-    { logger: new NestLoggerAdapter(logger), abortOnError: false },
+    // The raw body is kept for webhook signatures.
+    { logger: new NestLoggerAdapter(logger), abortOnError: false, rawBody: true },
   );
   const fastify = app.getHttpAdapter().getInstance();
   registerEdge(fastify, { config, tenants, limiter, logger });
@@ -111,7 +126,7 @@ export async function createGateway(
     },
     async stop() {
       await app.close();
-      tenancy.close();
+      for (const upstream of [tenancy, billing, controlPlane]) upstream.close();
       identityUpstream.close();
       audit.close();
       valkey.disconnect();

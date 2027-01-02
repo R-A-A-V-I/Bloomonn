@@ -11,6 +11,14 @@ export const EVENT_TOPICS = {
     topicFor('identity.invitation.created', 1),
     topicFor('identity.membership.created', 1),
   ],
+  tenancy: [
+    topicFor('tenancy.tenant.reserved', 1),
+    topicFor('tenancy.entitlement.overridden', 1),
+    topicFor('billing.account.updated', 1),
+    topicFor('billing.subscription.created', 1),
+    topicFor('billing.invoice.issued', 1),
+    topicFor('billing.payment.recorded', 1),
+  ],
   documents: [topicFor('documents.document.upload_started', 1)],
 } as const;
 

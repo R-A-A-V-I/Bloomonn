@@ -20,7 +20,7 @@
       "persistent": true
     },
     "test:integration": {
-      "dependsOn": ["^build"],
+      "dependsOn": ["^build", "build"],
       "cache": false,
       "env": [
         "TEST_DB_OWNER_URL",

@@ -38,6 +38,15 @@ describe('classifyHost', () => {
   });
 });
 
+describe('the console address', () => {
+  it('is its own kind, never a tenant', () => {
+    expect(classifyHost('console.bloomonn.com', 'bloomonn.com')).toEqual({ kind: 'console' });
+    for (const host of ['console.acme.com', 'a.console.bloomonn.com', 'xconsole.bloomonn.com']) {
+      expect(classifyHost(host, 'bloomonn.com'), host).toEqual({ kind: 'tenant', host });
+    }
+  });
+});
+
 describe('rateLimitSubject', () => {
   it('keeps IPv4 addresses and groups IPv6 by /64', () => {
     expect(rateLimitSubject('203.0.113.9')).toBe('203.0.113.9');

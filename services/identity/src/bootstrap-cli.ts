@@ -3,7 +3,7 @@
  * bloomonn-identity-bootstrap --tenant-id <uuid> --cell <cell> --owner-email <email> [--owner-name <name>]
  *
  * Creates a tenant's system roles and its first owner, as the runtime role inside the tenant's
- * context (so RLS applies). For local development and tests until provisioning (Phase 2).
+ * context (so RLS applies). For local development and tests; real tenants are provisioned.
  * Reads DATABASE_URL. Refused when NODE_ENV=production.
  */
 import { randomUUID } from 'node:crypto';

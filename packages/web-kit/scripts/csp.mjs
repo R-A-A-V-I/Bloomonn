@@ -1,13 +1,12 @@
 // After `next build`: computes a strict Content-Security-Policy for the static export. Next.js
 // inlines small bootstrap scripts, so instead of allowing every inline script the policy lists the
 // SHA-256 of each one. The result is written to out/_security-headers.json for the edge (and the
-// local server in serve.mjs) to send with every page.
+// local server in serve.mjs) to send with every page. Run from the app's folder.
 import { createHash } from 'node:crypto';
 import { readdir, readFile, writeFile } from 'node:fs/promises';
-import { dirname, join } from 'node:path';
-import { fileURLToPath } from 'node:url';
+import { join } from 'node:path';
 
-const out = join(dirname(fileURLToPath(import.meta.url)), '..', 'out');
+const out = join(process.cwd(), 'out');
 
 async function* htmlFiles(dir) {
   for (const entry of await readdir(dir, { withFileTypes: true })) {

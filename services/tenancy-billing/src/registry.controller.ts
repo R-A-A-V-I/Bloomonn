@@ -22,6 +22,12 @@ const statusToProto: Record<TenantRow['status'], TenantStatus> = {
   suspended: TenantStatus.TENANT_STATUS_SUSPENDED,
 };
 
+/** Undefined for UNSPECIFIED, which means every status. */
+export function tenantStatusFromProto(status: TenantStatus): TenantRow['status'] | undefined {
+  const match = Object.entries(statusToProto).find(([, value]) => value === status);
+  return match?.[0] as TenantRow['status'] | undefined;
+}
+
 export function toTenantMessage(row: TenantRow): Tenant {
   return {
     tenantId: row.tenant_id,

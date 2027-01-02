@@ -13,3 +13,7 @@ export type { StateViewProps, ViewState } from './state-view.js';
 export { Logo } from './logo.js';
 export { Avatar } from './avatar.js';
 export { Menu, MenuContent, MenuItem, MenuLabel, MenuSeparator, MenuTrigger } from './menu.js';
+export { SelectField } from './select-field.js';
+export type { SelectFieldProps } from './select-field.js';
+export { Dialog } from './dialog.js';
+export type { DialogProps } from './dialog.js';

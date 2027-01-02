@@ -5,7 +5,7 @@ coverage
 .turbo
 docs/engineering
 **/src/gen
-apps/web/next-env.d.ts
-apps/web/test-results/
-apps/web/test-results-run.json
-apps/web/playwright-report/
+next-env.d.ts
+test-results/
+test-results-run.json
+playwright-report/

@@ -38,6 +38,8 @@ describe('navigationFor', () => {
       '/settings/invitations',
       '/settings/audit',
     ]);
+    const owner = navigationFor(person(['billing:read'])).find((s) => s.key === 'settings');
+    expect(owner?.links.map((l) => l.href)).toEqual(['/settings/billing']);
     const auditOnly = navigationFor(person(['audit:read'])).find((s) => s.key === 'settings');
     expect(auditOnly?.links.map((l) => l.href)).toEqual(['/settings/audit']);
   });

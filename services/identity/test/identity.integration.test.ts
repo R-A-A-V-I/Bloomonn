@@ -6,6 +6,7 @@
  *   TEST_IDENTITY_DB_APP_URL    postgres://identity_app:...@127.0.0.1:5432/identity
  */
 import 'reflect-metadata';
+import { spawnSync } from 'node:child_process';
 import { createHmac, randomBytes, randomUUID } from 'node:crypto';
 import { createServer } from 'node:net';
 import { dirname, join } from 'node:path';
@@ -21,7 +22,7 @@ import { loadConfig } from '@bloomonn/service-kit';
 import { runWithTenantContext } from '@bloomonn/tenant-context';
 import { bootstrapTenantAccess } from '../src/bootstrap.js';
 import { identityEnvSchema } from '../src/config.js';
-import type { EmailMessage, EmailSender } from '../src/email.js';
+import type { EmailMessage, EmailSender } from '@bloomonn/email';
 import { createIdentityService, type IdentityRuntime } from '../src/server.js';
 
 function required(name: string): string {
@@ -135,6 +136,7 @@ function call(method: string, tenantId: string | undefined, request: object): Pr
       );
     });
   if (!tenantId) return invoke(new grpc.Metadata());
+  if (tenantId === 'current') return invoke(contextToMetadata());
   return runWithTenantContext(
     {
       tenantId,
@@ -143,6 +145,19 @@ function call(method: string, tenantId: string | undefined, request: object): Pr
       correlationId: `corr-${suffix}-${randomBytes(3).toString('hex')}`,
     },
     () => invoke(contextToMetadata()),
+  );
+}
+
+/** A call from another service, as provisioning makes it. */
+function callAs(actorId: string, tenantId: string, method: string, request: object) {
+  return runWithTenantContext(
+    {
+      tenantId,
+      cellId: CELL,
+      actor: { type: 'service', id: actorId },
+      correlationId: `corr-${suffix}`,
+    },
+    () => call(method, 'current', request),
   );
 }
 
@@ -319,6 +334,114 @@ describe('sign-in and step-up', () => {
     });
     expect(sent.status).toBeLessThan(500);
     expect(email.sent.some((m) => m.to === stranger)).toBe(false);
+  });
+});
+
+describe('platform operators', () => {
+  const operatorCli = (...args: string[]) =>
+    spawnSync(process.execPath, [join(here, '..', 'dist', 'operator-cli.js'), ...args], {
+      env: { ...process.env, MIGRATIONS_DATABASE_URL: ownerUrl },
+      encoding: 'utf8',
+    });
+  const resolve = (cookieHeader: string) =>
+    call('resolveOperator', undefined, { cookieHeader }) as Promise<{
+      role: string;
+      permissions: string[];
+      stepUpRequired: boolean;
+    }>;
+
+  it('refuses a tenant owner, even with a second factor', async () => {
+    await expect(resolve(aliceCookie)).rejects.toMatchObject({
+      code: grpc.status.PERMISSION_DENIED,
+    });
+  });
+
+  it('opens nothing until the operator has a second factor, then only their role', async () => {
+    const olga = `olga-${suffix}@example.test`;
+    expect(operatorCli('--email', olga, '--role', 'billing', '--by', 'test').status).toBe(0);
+    let cookie = await signIn(olga);
+    expect(await resolve(cookie)).toMatchObject({ permissions: [], stepUpRequired: true });
+    const enabled = await authPost('/two-factor/enable', {}, cookie);
+    const { totpURI } = (await enabled.json()) as { totpURI: string };
+    const secret = new URL(totpURI).searchParams.get('secret') ?? '';
+    cookie = sessionCookie(
+      await authPost('/two-factor/verify-totp', { code: totp(secret) }, cookie),
+    );
+    expect(await resolve(cookie)).toMatchObject({
+      role: 'billing',
+      permissions: ['platform_tenant:read', 'platform_billing:manage'],
+      stepUpRequired: false,
+    });
+    // Being an operator gives no access inside any tenant.
+    await expect(
+      call('resolvePrincipal', TENANT_A, { cookieHeader: cookie }),
+    ).rejects.toMatchObject({ code: grpc.status.PERMISSION_DENIED });
+    expect(operatorCli('--email', olga, '--by', 'test', '--disable').status).toBe(0);
+    await expect(resolve(cookie)).rejects.toMatchObject({ code: grpc.status.UNAUTHENTICATED });
+  });
+
+  it('never lets the service itself create an operator', async () => {
+    await expect(
+      appDb.withPlatformTransaction((tx) =>
+        tx.execute(sql`INSERT INTO platform_operators (user_id, role, changed_by)
+                       SELECT "id", 'admin', 'x' FROM auth_user WHERE "email" = ${alice}`),
+      ),
+    ).rejects.toMatchObject({ code: '42501' });
+  });
+});
+
+describe('tenant provisioning', () => {
+  const tenant = randomUUID();
+  const dana = `dana-${suffix}@example.test`;
+  const request = { ownerEmail: dana, ownerName: 'Dana' };
+
+  it('sets up roles and the owner once, only for the tenancy service', async () => {
+    await expect(callAs('gateway', tenant, 'provisionTenantAccess', request)).rejects.toMatchObject(
+      { code: grpc.status.PERMISSION_DENIED },
+    );
+    const first = await callAs('tenancy-billing', tenant, 'provisionTenantAccess', request);
+    const second = await callAs('tenancy-billing', tenant, 'provisionTenantAccess', request);
+    expect(second).toEqual(first);
+    const events = await inTenant(tenant, () =>
+      appDb.withTenantTransaction((tx) =>
+        tx.many(z.object({ n: z.number() }), sql`SELECT count(*)::int AS n FROM outbox_events`),
+      ),
+    );
+    expect(events).toEqual([{ n: 1 }]);
+    const grants = await inTenant(tenant, () =>
+      appDb.withTenantTransaction((tx) =>
+        tx.many(
+          z.object({ key: z.string() }),
+          sql`SELECT r.key FROM role_grants g JOIN roles r USING (tenant_id, role_id)
+               WHERE g.permission = 'billing:manage'`,
+        ),
+      ),
+    );
+    expect(grants).toEqual([{ key: 'owner' }]);
+  });
+
+  it('welcomes an owner on a platform address only', async () => {
+    const { ownerUserId } = await callAs(
+      'tenancy-billing',
+      tenant,
+      'provisionTenantAccess',
+      request,
+    );
+    const welcome = (over: object) =>
+      callAs('tenancy-billing', tenant, 'sendOwnerWelcome', {
+        ownerUserId,
+        organisationName: 'Dana Works',
+        signInUrl: `http://dana.${BASE}/`,
+        ...over,
+      });
+    await expect(welcome({ signInUrl: 'https://evil.example/' })).rejects.toMatchObject({
+      code: grpc.status.INVALID_ARGUMENT,
+    });
+    await expect(welcome({ ownerUserId: randomUUID() })).rejects.toMatchObject({
+      code: grpc.status.NOT_FOUND,
+    });
+    await welcome({});
+    expect(email.lastTo(dana).subject).toBe('Dana Works is ready on Bloomonn');
   });
 });
 

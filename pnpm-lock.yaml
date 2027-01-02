@@ -80,9 +80,6 @@ importers:
       '@grpc/grpc-js':
         specifier: 1.14.7
         version: 1.14.7
-      '@grpc/proto-loader':
-        specifier: 0.8.1
-        version: 0.8.1
       '@nestjs/common':
         specifier: 12.6.3
         version: 12.6.3(reflect-metadata@0.2.2)(rxjs@7.8.2)
@@ -114,6 +111,9 @@ importers:
       '@bloomonn/db':
         specifier: workspace:*
         version: link:../../packages/db
+      '@bloomonn/email':
+        specifier: workspace:*
+        version: link:../../packages/email
       '@bloomonn/identity':
         specifier: workspace:*
         version: link:../../services/identity
@@ -130,14 +130,23 @@ importers:
         specifier: 8.23.1
         version: 8.23.1
 
-  apps/web:
+  apps/control-plane:
     dependencies:
+      '@bloomonn/contracts':
+        specifier: workspace:*
+        version: link:../../packages/contracts
       '@bloomonn/design-tokens':
         specifier: workspace:*
         version: link:../../packages/design-tokens
+      '@bloomonn/i18n':
+        specifier: workspace:*
+        version: link:../../packages/i18n
       '@bloomonn/ui':
         specifier: workspace:*
         version: link:../../packages/ui
+      '@bloomonn/web-kit':
+        specifier: workspace:*
+        version: link:../../packages/web-kit
       '@fontsource-variable/figtree':
         specifier: 6.0.1
         version: 6.0.1
@@ -147,9 +156,49 @@ importers:
       next:
         specifier: 16.5.3
         version: 16.5.3(@opentelemetry/api@1.10.0)(@playwright/test@1.63.0)(@types/node@22.20.8)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
-      qrcode:
-        specifier: 1.5.4
-        version: 1.5.4
+      react:
+        specifier: 19.3.1
+        version: 19.3.1
+      react-dom:
+        specifier: 19.3.1
+        version: 19.3.1(react@19.3.1)
+    devDependencies:
+      '@bloomonn/tsconfig':
+        specifier: workspace:*
+        version: link:../../packages/tsconfig
+      '@tailwindcss/postcss':
+        specifier: 4.3.5
+        version: 4.3.5
+      '@types/react':
+        specifier: 19.3.4
+        version: 19.3.4
+      '@types/react-dom':
+        specifier: 19.3.0
+        version: 19.3.0(@types/react@19.3.4)
+      tailwindcss:
+        specifier: 4.3.5
+        version: 4.3.5
+
+  apps/web:
+    dependencies:
+      '@bloomonn/design-tokens':
+        specifier: workspace:*
+        version: link:../../packages/design-tokens
+      '@bloomonn/ui':
+        specifier: workspace:*
+        version: link:../../packages/ui
+      '@bloomonn/web-kit':
+        specifier: workspace:*
+        version: link:../../packages/web-kit
+      '@fontsource-variable/figtree':
+        specifier: 6.0.1
+        version: 6.0.1
+      lucide-react:
+        specifier: 1.98.0
+        version: 1.98.0(@types/react@19.3.4)(react@19.3.1)
+      next:
+        specifier: 16.5.3
+        version: 16.5.3(@opentelemetry/api@1.10.0)(@playwright/test@1.63.0)(@types/node@22.20.8)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
       react:
         specifier: 19.3.1
         version: 19.3.1
@@ -178,9 +227,6 @@ importers:
       '@types/pg':
         specifier: 8.23.1
         version: 8.23.1
-      '@types/qrcode':
-        specifier: 1.5.6
-        version: 1.5.6
       '@types/react':
         specifier: 19.3.4
         version: 19.3.4
@@ -309,6 +355,22 @@ importers:
         specifier: workspace:*
         version: link:../tsconfig
 
+  packages/email:
+    dependencies:
+      nodemailer:
+        specifier: 11.4.1
+        version: 11.4.1
+      zod:
+        specifier: 4.6.7
+        version: 4.6.7
+    devDependencies:
+      '@bloomonn/tsconfig':
+        specifier: workspace:*
+        version: link:../tsconfig
+      '@types/nodemailer':
+        specifier: 8.0.2
+        version: 8.0.2
+
   packages/grpc:
     dependencies:
       '@bloomonn/contracts':
@@ -320,6 +382,9 @@ importers:
       '@grpc/grpc-js':
         specifier: 1.14.7
         version: 1.14.7
+      '@grpc/proto-loader':
+        specifier: 0.8.1
+        version: 0.8.1
       '@nestjs/common':
         specifier: 12.6.3
         version: 12.6.3(reflect-metadata@0.2.2)(rxjs@7.8.2)
@@ -538,6 +603,49 @@ importers:
         specifier: 19.3.1
         version: 19.3.1(react@19.3.1)
 
+  packages/web-kit:
+    dependencies:
+      '@bloomonn/contracts':
+        specifier: workspace:*
+        version: link:../contracts
+      '@bloomonn/i18n':
+        specifier: workspace:*
+        version: link:../i18n
+      '@bloomonn/ui':
+        specifier: workspace:*
+        version: link:../ui
+      lucide-react:
+        specifier: 1.98.0
+        version: 1.98.0(@types/react@19.3.4)(react@19.3.1)
+      qrcode:
+        specifier: 1.5.4
+        version: 1.5.4
+    devDependencies:
+      '@bloomonn/tsconfig':
+        specifier: workspace:*
+        version: link:../tsconfig
+      '@types/node':
+        specifier: 22.20.8
+        version: 22.20.8
+      '@types/qrcode':
+        specifier: 1.5.6
+        version: 1.5.6
+      '@types/react':
+        specifier: 19.3.4
+        version: 19.3.4
+      '@types/react-dom':
+        specifier: 19.3.0
+        version: 19.3.0(@types/react@19.3.4)
+      next:
+        specifier: 16.5.3
+        version: 16.5.3(@opentelemetry/api@1.10.0)(@playwright/test@1.63.0)(@types/node@22.20.8)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
+      react:
+        specifier: 19.3.1
+        version: 19.3.1
+      react-dom:
+        specifier: 19.3.1
+        version: 19.3.1(react@19.3.1)
+
   services/audit:
     dependencies:
       '@bloomonn/contracts':
@@ -683,6 +791,9 @@ importers:
       '@bloomonn/db':
         specifier: workspace:*
         version: link:../../packages/db
+      '@bloomonn/email':
+        specifier: workspace:*
+        version: link:../../packages/email
       '@bloomonn/messaging':
         specifier: workspace:*
         version: link:../../packages/messaging
@@ -710,9 +821,6 @@ importers:
       better-auth:
         specifier: 1.7.32
         version: 1.7.32(@opentelemetry/api@1.10.0)(@types/react@19.3.4)(next@16.5.3(@opentelemetry/api@1.10.0)(@playwright/test@1.63.0)(@types/node@22.20.8)(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(pg@8.23.1)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(vitest@5.1.2(@opentelemetry/api@1.10.0)(@types/node@22.20.8)(jsdom@31.3.0(@noble/hashes@2.5.1))(vite@8.4.2(@types/node@22.20.8)(jiti@2.7.0)(yaml@2.9.1)))
-      nodemailer:
-        specifier: 11.4.1
-        version: 11.4.1
       pg:
         specifier: 8.23.1
         version: 8.23.1
@@ -735,9 +843,6 @@ importers:
       '@grpc/proto-loader':
         specifier: 0.8.1
         version: 0.8.1
-      '@types/nodemailer':
-        specifier: 8.0.2
-        version: 8.0.2
       '@types/pg':
         specifier: 8.23.1
         version: 8.23.1
@@ -750,12 +855,27 @@ importers:
       '@bloomonn/db':
         specifier: workspace:*
         version: link:../../packages/db
+      '@bloomonn/email':
+        specifier: workspace:*
+        version: link:../../packages/email
+      '@bloomonn/grpc':
+        specifier: workspace:*
+        version: link:../../packages/grpc
+      '@bloomonn/i18n':
+        specifier: workspace:*
+        version: link:../../packages/i18n
+      '@bloomonn/messaging':
+        specifier: workspace:*
+        version: link:../../packages/messaging
       '@bloomonn/observability':
         specifier: workspace:*
         version: link:../../packages/observability
       '@bloomonn/service-kit':
         specifier: workspace:*
         version: link:../../packages/service-kit
+      '@bloomonn/tenant-context':
+        specifier: workspace:*
+        version: link:../../packages/tenant-context
       '@grpc/grpc-js':
         specifier: 1.14.7
         version: 1.14.7
@@ -811,6 +931,9 @@ importers:
       '@bloomonn/documents':
         specifier: workspace:*
         version: link:../../services/documents
+      '@bloomonn/email':
+        specifier: workspace:*
+        version: link:../../packages/email
       '@bloomonn/grpc':
         specifier: workspace:*
         version: link:../../packages/grpc

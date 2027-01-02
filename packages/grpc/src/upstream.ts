@@ -1,9 +1,11 @@
 import { randomUUID } from 'node:crypto';
+import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import * as grpc from '@grpc/grpc-js';
 import * as protoLoader from '@grpc/proto-loader';
 import { CORRELATION_HEADER } from '@bloomonn/contracts';
-import { contextToMetadata, fromGrpcError } from '@bloomonn/grpc';
+import { fromGrpcError } from './errors.js';
+import { contextToMetadata } from './metadata.js';
 import { findTenantContext } from '@bloomonn/tenant-context';
 
 type Unary = (
@@ -37,7 +39,10 @@ export class GrpcUpstream {
     address: string,
     credentials: grpc.ChannelCredentials,
   ) {
-    const definition = protoLoader.loadSync(fileURLToPath(import.meta.resolve(protoSpecifier)), {
+    const file = fileURLToPath(import.meta.resolve(protoSpecifier));
+    const definition = protoLoader.loadSync(file, {
+      // The folder holding `platform/`, so imports between contract files resolve.
+      includeDirs: [join(dirname(file), '..', '..', '..')],
       keepCase: false,
       longs: String,
       enums: String,

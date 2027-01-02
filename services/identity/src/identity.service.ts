@@ -1,19 +1,31 @@
 import { randomBytes } from 'node:crypto';
-import { AppError, createEvent } from '@bloomonn/contracts';
+import {
+  AppError,
+  createEvent,
+  OPERATOR_ROLE_PERMISSIONS,
+  type OperatorRole,
+  type PlatformPermission,
+} from '@bloomonn/contracts';
 import type { Grant } from '@bloomonn/authz';
 import type { Database } from '@bloomonn/db';
+import type { EmailSender } from '@bloomonn/email';
 import { addToOutbox } from '@bloomonn/messaging';
 import type { Logger } from '@bloomonn/observability';
 import { getTenantContext } from '@bloomonn/tenant-context';
 import { isStrong, parseAmr, type AuthMethod } from './amr.js';
 import type { Auth } from './auth.js';
+import { bootstrapTenantAccess } from './bootstrap.js';
 import type { IdentityConfig } from './config.js';
-import { invitationEmail, type EmailSender } from './email.js';
+import { EMAIL } from './email-address.js';
+import { invitationEmail, ownerWelcomeEmail } from './email.js';
 import { hashToken, memberships } from './memberships.repository.js';
+import { findOperator } from './operators.js';
 import { covers, hasTenantGrant, mergeGrants } from './permissions.js';
 
 export const INVITATION_TTL_DAYS = 7;
-export const EMAIL = /^[^\s@]{1,64}@[^\s@]{1,189}\.[^\s@]{2,63}$/;
+const UUID = /^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i;
+/** The only service that may set up a tenant's access. */
+const PROVISIONING_SERVICE = 'tenancy-billing';
 
 export interface AuthenticatedSession {
   user: { id: string; email: string; name: string; emailVerified: boolean };
@@ -23,6 +35,12 @@ export interface AuthenticatedSession {
 export interface Principal extends AuthenticatedSession {
   roleKeys: string[];
   grants: Grant[];
+  stepUpRequired: boolean;
+}
+
+export interface Operator extends AuthenticatedSession {
+  role: OperatorRole;
+  permissions: readonly PlatformPermission[];
   stepUpRequired: boolean;
 }
 
@@ -91,6 +109,62 @@ export class IdentityService {
     });
   }
 
+  /** Bloomonn staff. Runs without tenant context; tenant roles play no part. */
+  async resolveOperator(cookieHeader: string): Promise<Operator> {
+    const authenticated = await this.authenticate(cookieHeader);
+    const operator = await this.db.withPlatformTransaction((tx) =>
+      findOperator(tx, authenticated.user.id),
+    );
+    if (operator?.status !== 'active') {
+      throw new AppError('PERMISSION_DENIED', 'This console is for Bloomonn operators');
+    }
+    const strong = authenticated.session.mfa;
+    return {
+      ...authenticated,
+      role: operator.role,
+      permissions: strong ? OPERATOR_ROLE_PERMISSIONS[operator.role] : [],
+      stepUpRequired: !strong,
+    };
+  }
+
+  /** System roles and the first owner of the tenant in context. Idempotent. */
+  async provisionTenantAccess(ownerEmail: string, ownerName: string): Promise<string> {
+    this.requireProvisioning();
+    return (await bootstrapTenantAccess(this.db, ownerEmail, ownerName)).userId;
+  }
+
+  async sendOwnerWelcome(input: {
+    ownerUserId: string;
+    organisationName: string;
+    signInUrl: string;
+  }): Promise<void> {
+    this.requireProvisioning();
+    const url = this.platformUrl(input.signInUrl);
+    const organisation = input.organisationName.trim();
+    if (!url || !organisation || organisation.length > 200 || !UUID.test(input.ownerUserId)) {
+      throw new AppError('INVALID_ARGUMENT', 'The welcome email is not valid');
+    }
+    const person = await this.db.withTenantTransaction(async (tx) => {
+      const roles = await memberships.rolesOfMember(tx, input.ownerUserId);
+      if (!roles.some((role) => role.key === 'owner')) return undefined;
+      return memberships.userEmail(tx, input.ownerUserId);
+    });
+    if (!person) throw new AppError('NOT_FOUND', 'This person does not own the organisation');
+    try {
+      await this.email.send(ownerWelcomeEmail(person.email, organisation, url.toString()));
+    } catch (error) {
+      this.logger.error({ err: error }, 'owner welcome email failed');
+      throw new AppError('UNAVAILABLE', 'The welcome email could not be sent. Try again.');
+    }
+  }
+
+  private requireProvisioning(): void {
+    const { actor } = getTenantContext();
+    if (actor.type !== 'service' || actor.id !== PROVISIONING_SERVICE) {
+      throw new AppError('PERMISSION_DENIED', 'Only provisioning can do this');
+    }
+  }
+
   async listUserTenants(cookieHeader: string) {
     const { user } = await this.authenticate(cookieHeader);
     return this.db.withPlatformTransaction((tx) => memberships.listUserTenants(tx, user.id));
@@ -132,7 +206,7 @@ export class IdentityService {
         description: 'Required, at most 200 characters',
       });
     }
-    const acceptUrl = this.validateAcceptUrl(input.acceptUrl);
+    const acceptUrl = this.platformUrl(input.acceptUrl);
     if (!acceptUrl) {
       violations.push({
         field: 'accept_url',
@@ -255,7 +329,7 @@ export class IdentityService {
     });
   }
 
-  private validateAcceptUrl(value: string): URL | undefined {
+  private platformUrl(value: string): URL | undefined {
     let url: URL;
     try {
       url = new URL(value);

@@ -86,7 +86,12 @@ test.describe('owner', () => {
 
     await expect(page.getByText('Two-step verified')).toBeVisible();
     await expect(page.getByText('Your administrator access is paused')).toHaveCount(0);
-    expect(await navLinks(page)).toEqual(['Home', 'Invite people', 'Audit log']);
+    expect(await navLinks(page)).toEqual([
+      'Home',
+      'Invite people',
+      'Plan and billing',
+      'Audit log',
+    ]);
   });
 
   test('switches between organisations', async () => {
@@ -99,6 +104,22 @@ test.describe('owner', () => {
     );
     await expectAccessible(page, '[role="menu"]');
     await page.keyboard.press('Escape');
+  });
+
+  test('previews a bigger plan without changing it', async () => {
+    await page.getByRole('link', { name: 'Plan and billing' }).click();
+    await expect(page.getByRole('heading', { name: 'Plan and billing' })).toBeVisible();
+    await expect(page.getByText('Demo Complete', { exact: true })).toBeVisible();
+    await expect(page.getByText('No invoices yet')).toBeVisible();
+    await expectAccessible(page);
+    await page.getByRole('button', { name: 'Change plan or seats' }).click();
+    const dialog = page.getByRole('dialog', { name: 'Change plan or seats' });
+    await dialog.getByLabel('Seats').fill('40');
+    await expect(dialog.getByText('₹10,000.00')).toBeVisible();
+    await expectAccessible(page, 'dialog');
+    await page.keyboard.press('Escape');
+    await expect(dialog).toHaveCount(0);
+    await expect(page.getByText('25 seats')).toBeVisible();
   });
 
   test('invites an employee', async () => {

@@ -90,6 +90,13 @@ async function resolveTenant(
     throw problem('INVALID_ARGUMENT', 'x-tenant-id must be a UUID', TENANT_HEADER);
   }
   const kind = classifyHost(host, config.PLATFORM_BASE_DOMAIN);
+  if (kind.kind === 'console') {
+    if (header !== undefined) {
+      throw problem('INVALID_ARGUMENT', 'x-tenant-id is not used here', TENANT_HEADER);
+    }
+    request.gateway.console = true;
+    return undefined;
+  }
   let tenant: TenantInfo | undefined;
   if (kind.kind === 'tenant') {
     tenant = await tenants.byHost(kind.host, correlationId);

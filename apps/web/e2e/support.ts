@@ -60,6 +60,16 @@ export function totp(base32Secret: string, at = Date.now()): string {
   return ((digest.readUInt32BE(offset) & 0x7fffffff) % 1_000_000).toString().padStart(6, '0');
 }
 
+/** Adds an authenticator app on the "second step" page and saves the backup codes. */
+export async function enrolAuthenticator(page: Page) {
+  await page.getByRole('button', { name: 'Set up authenticator app' }).click();
+  await page.getByText("Can't scan? Enter this key instead").click();
+  const secret = (await page.locator('details code').textContent()) ?? '';
+  await page.getByLabel('6-digit code from your app').fill(totp(secret));
+  await page.getByRole('button', { name: 'Turn on two-step sign-in' }).click();
+  await page.getByRole('button', { name: "I've saved them" }).click();
+}
+
 /**
  * WCAG 2.2 AA scan of the current page; any violation fails the test. Pass `within` to scan only an
  * open menu or dialog: while one is open, Radix hides the rest of the page from assistive tech and

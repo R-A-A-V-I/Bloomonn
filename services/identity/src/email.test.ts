@@ -1,10 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import {
-  EmailDeliveryError,
-  invitationEmail,
-  ResendEmailSender,
-  signInCodeEmail,
-} from './email.js';
+import { EmailDeliveryError, ResendEmailSender } from '@bloomonn/email';
+import { invitationEmail, ownerWelcomeEmail, signInCodeEmail } from './email.js';
 
 describe('email', () => {
   it('sends through the Resend API with the key as a bearer token', async () => {
@@ -49,5 +45,12 @@ describe('email', () => {
     );
     expect(message.html).not.toContain('<script>');
     expect(message.html).toContain('&#60;script&#62;');
+  });
+
+  it('welcomes an owner with the sign-in address', () => {
+    const message = ownerWelcomeEmail('a@example.test', 'A & B', 'https://ab.example/');
+    expect(message.subject).toBe('A & B is ready on Bloomonn');
+    expect(message.html).toContain('A &#38; B is ready');
+    expect(message.text).toContain('https://ab.example/');
   });
 });

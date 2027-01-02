@@ -4,13 +4,13 @@ import { fileURLToPath } from 'node:url';
 import pg from 'pg';
 import { EVENT_TOPICS } from '@bloomonn/contracts';
 import { Database } from '@bloomonn/db';
+import { assertEmailConfig, createEmailSender, type EmailSender } from '@bloomonn/email';
 import { startOutboxPublisher } from '@bloomonn/messaging';
 import type { Logger } from '@bloomonn/observability';
 import { createGrpcService, type GrpcService } from '@bloomonn/service-kit';
 import { IdentityModule } from './app.module.js';
 import { createAuth, type Auth } from './auth.js';
-import { assertIdentityConfig, SERVICE_NAME, type IdentityConfig } from './config.js';
-import { createEmailSender, type EmailSender } from './email.js';
+import { SERVICE_NAME, type IdentityConfig } from './config.js';
 import { close, createAuthHttpServer, listen } from './http.js';
 import { CONTEXT_FREE_METHODS } from './identity.controller.js';
 import { IdentityService } from './identity.service.js';
@@ -40,7 +40,7 @@ export async function createIdentityService(
   logger: Logger,
   options: { grpcUrl?: string; httpAddress?: string; email?: EmailSender } = {},
 ): Promise<IdentityRuntime> {
-  assertIdentityConfig(config);
+  assertEmailConfig(config);
   const db = new Database({
     connectionString: config.DATABASE_URL,
     cellId: config.CELL_ID,

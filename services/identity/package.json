@@ -5,7 +5,8 @@
   "description": "Identity service: authentication with Better Auth (email OTP, TOTP, passkeys, SSO), sessions, and tenant memberships, roles and invitations.",
   "type": "module",
   "bin": {
-    "bloomonn-identity-bootstrap": "./dist/bootstrap-cli.js"
+    "bloomonn-identity-bootstrap": "./dist/bootstrap-cli.js",
+    "bloomonn-identity-operator": "./dist/operator-cli.js"
   },
   "scripts": {
     "build": "tsc -p tsconfig.build.json",
@@ -14,7 +15,8 @@
     "test:integration": "vitest run --dir test",
     "start": "node dist/main.js",
     "migrate": "bloomonn-migrate up --dir migrations",
-    "bootstrap-tenant": "node dist/bootstrap-cli.js"
+    "bootstrap-tenant": "node dist/bootstrap-cli.js",
+    "operator": "node dist/operator-cli.js"
   },
   "dependencies": {
     "@better-auth/passkey": "1.7.32",
@@ -22,6 +24,7 @@
     "@bloomonn/authz": "workspace:*",
     "@bloomonn/contracts": "workspace:*",
     "@bloomonn/db": "workspace:*",
+    "@bloomonn/email": "workspace:*",
     "@bloomonn/messaging": "workspace:*",
     "@bloomonn/observability": "workspace:*",
     "@bloomonn/service-kit": "workspace:*",
@@ -31,7 +34,6 @@
     "@nestjs/core": "12.6.3",
     "@nestjs/microservices": "12.6.3",
     "better-auth": "1.7.32",
-    "nodemailer": "11.4.1",
     "pg": "8.23.1",
     "reflect-metadata": "0.2.2",
     "rxjs": "7.8.2",
@@ -41,7 +43,6 @@
     "@bloomonn/grpc": "workspace:*",
     "@bloomonn/tsconfig": "workspace:*",
     "@grpc/proto-loader": "0.8.1",
-    "@types/nodemailer": "8.0.2",
     "@types/pg": "8.23.1"
   }
 }

@@ -91,7 +91,7 @@ function Frame({ me, children }: { me: Me; children: ReactNode }) {
   useEffect(() => setOpen(false), [pathname]);
 
   return (
-    <div className="min-h-dvh lg:grid lg:grid-cols-[15rem_minmax(0,1fr)]">
+    <div className="min-h-dvh lg:grid lg:grid-cols-[15rem_minmax(0,1fr)] print:block">
       <a
         href="#main"
         className="sr-only z-50 rounded-md bg-surface px-3 py-2 focus:not-sr-only focus:fixed focus:top-2 focus:left-2"
@@ -100,7 +100,7 @@ function Frame({ me, children }: { me: Me; children: ReactNode }) {
       </a>
       <aside
         className={cn(
-          'fixed inset-y-0 left-0 z-40 w-60 flex-col border-r border-border bg-surface lg:sticky lg:top-0 lg:flex lg:h-dvh',
+          'fixed inset-y-0 left-0 z-40 w-60 flex-col border-r border-border bg-surface lg:sticky lg:top-0 lg:flex lg:h-dvh print:hidden',
           open ? 'flex' : 'hidden',
         )}
       >
@@ -168,7 +168,7 @@ function Frame({ me, children }: { me: Me; children: ReactNode }) {
       ) : null}
 
       <div className="flex min-w-0 flex-col">
-        <header className="sticky top-0 z-20 flex h-14 items-center gap-3 border-b border-border bg-surface/95 px-4 backdrop-blur lg:px-8">
+        <header className="print:hidden sticky top-0 z-20 flex h-14 items-center gap-3 border-b border-border bg-surface/95 px-4 backdrop-blur lg:px-8">
           <Button
             variant="ghost"
             size="sm"

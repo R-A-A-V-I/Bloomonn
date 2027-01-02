@@ -1,13 +1,13 @@
 import { AppError, createEvent } from '@bloomonn/contracts';
 import type { Database } from '@bloomonn/db';
 import { addToOutbox } from '@bloomonn/messaging';
-import { EMAIL } from './identity.service.js';
+import { EMAIL } from './email-address.js';
 import { memberships } from './memberships.repository.js';
 import { SYSTEM_ROLES } from './permissions.js';
 
 /**
  * First owner of a tenant: the system roles, the owner's login and an owner membership. Idempotent.
- * Used by the bootstrap CLI now and by provisioning in Phase 2. Must run in tenant context.
+ * Used by provisioning and by the local bootstrap CLI. Must run in tenant context.
  */
 export async function bootstrapTenantAccess(
   db: Database,
@@ -21,6 +21,9 @@ export async function bootstrapTenantAccess(
     const userId = await memberships.ensureUser(tx, email, ownerName.trim() || email);
     const owner = roleIds.get('owner');
     if (!owner) throw new Error('owner role missing');
+    // A repeat changes nothing, so it must not write a second audit event.
+    const repeated = (await memberships.rolesOfMember(tx, userId)).some((r) => r.key === 'owner');
+    if (repeated) return { userId };
     await memberships.addMember(tx, userId, [owner]);
     await addToOutbox(
       tx,

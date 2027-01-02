@@ -3,8 +3,8 @@
  * bloomonn-tenancy-seed --slug acme --name "Acme Corp" --cell cell-local-1 [--region ap-south-1]
  *                       [--domain hr.acme.test] [--status active]
  *
- * Adds a tenant to the registry for local development and tests, until provisioning arrives in
- * Phase 2. Runs as the owner role (MIGRATIONS_DATABASE_URL) because the runtime role is read-only
+ * Adds a tenant to the registry directly, for local development and tests. Real customers are set
+ * up in the operator console, which also creates their owner and subscription. Runs as the owner role (MIGRATIONS_DATABASE_URL) because the runtime role is read-only
  * here. Refused when NODE_ENV=production. A --domain is stored as verified: local use only.
  */
 import { parseArgs } from 'node:util';

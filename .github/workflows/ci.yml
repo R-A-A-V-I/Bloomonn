@@ -116,7 +116,7 @@ jobs:
         run: |
           nohup node scripts/local-stack.mjs --demo > local-stack.log 2>&1 &
           for _ in $(seq 1 60); do
-            if curl -fsS -o /dev/null http://127.0.0.1:8080/readyz && curl -fsS -o /dev/null http://127.0.0.1:3000/sign-in; then exit 0; fi
+            if curl -fsS -o /dev/null http://127.0.0.1:8080/readyz && curl -fsS -o /dev/null http://127.0.0.1:3000/sign-in && curl -fsS -o /dev/null http://127.0.0.1:3100/sign-in; then exit 0; fi
             sleep 2
           done
           cat local-stack.log

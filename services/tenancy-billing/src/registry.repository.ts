@@ -15,8 +15,8 @@ export type TenantRow = z.infer<typeof tenantRowSchema>;
 const columns = sql`t.tenant_id, t.slug, t.display_name, t.status, t.cell_id, t.default_data_region`;
 
 /**
- * Read access to the registry. Platform tables, so platform transactions (no tenant context);
- * the runtime role can only SELECT them.
+ * Lookups for the gateway. Platform tables, so platform transactions (no tenant context). The
+ * runtime role may add a tenant and change its status, never its address, cell or region.
  */
 export class TenantRegistryRepository {
   constructor(private readonly db: Database) {}

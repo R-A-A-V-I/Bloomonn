@@ -1,0 +1,210 @@
+syntax = "proto3";
+
+// Control plane for Bloomonn's own operators (Phase 2), owned by the tenancy service: organisations,
+// provisioning, plans and the billing actions only staff may take.
+//
+// The gateway serves these only on the console host, after identity has confirmed an active operator
+// with a second factor and the needed platform permission. Calls about one tenant run in that
+// tenant's context with the actor "user:operator:<user id>"; calls marked "no tenant context" carry
+// operator_id instead.
+package platform.controlplane.v1;
+
+import "platform/billing/v1/billing.proto";
+import "platform/tenancy/v1/tenancy.proto";
+
+enum ProvisioningStatus {
+  PROVISIONING_STATUS_UNSPECIFIED = 0;
+  PROVISIONING_STATUS_RUNNING = 1;
+  PROVISIONING_STATUS_SUCCEEDED = 2;
+  // Stopped after repeated failures. RetryProvisioning continues from the failed step.
+  PROVISIONING_STATUS_FAILED = 3;
+}
+
+message ProvisioningStep {
+  // "seed_access", "create_subscription", "verify", "activate" or "welcome_owner".
+  string step = 1;
+  bool done = 2;
+  string completed_at = 3;
+}
+
+message Provisioning {
+  ProvisioningStatus status = 1;
+  repeated ProvisioningStep steps = 2;
+  int32 attempts = 3;
+  // Safe summary of the latest failure; empty when there is none.
+  string last_error = 4;
+  string owner_email = 5;
+  string owner_name = 6;
+  string created_at = 7;
+}
+
+message TenantSummary {
+  platform.tenancy.v1.Tenant tenant = 1;
+  string created_at = 2;
+  ProvisioningStatus provisioning_status = 3;
+  string plan_name = 4;
+  platform.billing.v1.SubscriptionStatus subscription_status = 5;
+  int32 seats = 6;
+  int32 overdue_invoices = 7;
+}
+
+message EntitlementOverride {
+  string entitlement_key = 1;
+  // True adds the module, false takes it away, whatever the plan says.
+  bool enabled = 2;
+  string reason = 3;
+  // Empty means until removed.
+  string expires_at = 4;
+}
+
+message ListTenantsRequest {
+  int32 page_size = 1;
+  string page_token = 2;
+  // Matches the start of the address or any part of the name.
+  string search = 3;
+  // UNSPECIFIED means every status.
+  platform.tenancy.v1.TenantStatus status = 4;
+}
+
+message ListTenantsResponse {
+  // Newest first.
+  repeated TenantSummary tenants = 1;
+  string next_page_token = 2;
+}
+
+message GetTenantDetailRequest {}
+
+message GetTenantDetailResponse {
+  platform.tenancy.v1.Tenant tenant = 1;
+  string created_at = 2;
+  string status_reason = 3;
+  // Not set for tenants that did not go through provisioning.
+  Provisioning provisioning = 4;
+  repeated EntitlementOverride overrides = 5;
+}
+
+message ProvisionTenantRequest {
+  string operator_id = 1;
+  // Repeating a request with the same key returns the same tenant.
+  string idempotency_key = 2;
+  string slug = 3;
+  string display_name = 4;
+  string default_data_region = 5;
+  string owner_email = 6;
+  string owner_name = 7;
+  string plan_key = 8;
+  string currency = 9;
+  platform.billing.v1.BillingInterval interval = 10;
+  int32 seats = 11;
+  // 0 to 90. Zero starts billing at once.
+  int32 trial_days = 12;
+  // ISO 3166-1 alpha-2, for the billing account.
+  string country = 13;
+}
+
+message ProvisionTenantResponse {
+  platform.tenancy.v1.Tenant tenant = 1;
+}
+
+message RetryProvisioningRequest {}
+
+message RetryProvisioningResponse {}
+
+message ResendOwnerWelcomeRequest {}
+
+message ResendOwnerWelcomeResponse {}
+
+message SuspendTenantRequest {
+  string reason = 1;
+}
+
+message SuspendTenantResponse {
+  platform.tenancy.v1.Tenant tenant = 1;
+}
+
+message ReactivateTenantRequest {
+  string reason = 1;
+}
+
+message ReactivateTenantResponse {
+  platform.tenancy.v1.Tenant tenant = 1;
+}
+
+message ListPlansRequest {}
+
+message ListPlansResponse {
+  repeated platform.billing.v1.Plan plans = 1;
+}
+
+message SavePlanRequest {
+  string operator_id = 1;
+  // Creates the plan when the key is new, otherwise replaces its details, prices and modules.
+  platform.billing.v1.Plan plan = 2;
+}
+
+message SavePlanResponse {
+  platform.billing.v1.Plan plan = 1;
+}
+
+message SetEntitlementOverrideRequest {
+  EntitlementOverride override = 1;
+}
+
+message SetEntitlementOverrideResponse {}
+
+message RemoveEntitlementOverrideRequest {
+  string entitlement_key = 1;
+}
+
+message RemoveEntitlementOverrideResponse {}
+
+message SetTenantTaxRequest {
+  string tax_label = 1;
+  int32 tax_rate_bp = 2;
+}
+
+message SetTenantTaxResponse {
+  platform.billing.v1.BillingAccount account = 1;
+}
+
+message RecordPaymentRequest {
+  string invoice_id = 1;
+  // Bank reference. The same reference cannot be recorded twice.
+  string reference = 2;
+  int64 amount_minor = 3;
+  string received_at = 4;
+}
+
+message RecordPaymentResponse {
+  platform.billing.v1.Invoice invoice = 1;
+}
+
+message VoidInvoiceRequest {
+  string invoice_id = 1;
+  string reason = 2;
+}
+
+message VoidInvoiceResponse {
+  platform.billing.v1.Invoice invoice = 1;
+}
+
+service ControlPlaneService {
+  // No tenant context.
+  rpc ListTenants(ListTenantsRequest) returns (ListTenantsResponse);
+  rpc GetTenantDetail(GetTenantDetailRequest) returns (GetTenantDetailResponse);
+  // No tenant context. Reserves the address and returns at once; the steps run in the background.
+  rpc ProvisionTenant(ProvisionTenantRequest) returns (ProvisionTenantResponse);
+  rpc RetryProvisioning(RetryProvisioningRequest) returns (RetryProvisioningResponse);
+  rpc ResendOwnerWelcome(ResendOwnerWelcomeRequest) returns (ResendOwnerWelcomeResponse);
+  rpc SuspendTenant(SuspendTenantRequest) returns (SuspendTenantResponse);
+  rpc ReactivateTenant(ReactivateTenantRequest) returns (ReactivateTenantResponse);
+  // No tenant context.
+  rpc ListPlans(ListPlansRequest) returns (ListPlansResponse);
+  // No tenant context.
+  rpc SavePlan(SavePlanRequest) returns (SavePlanResponse);
+  rpc SetEntitlementOverride(SetEntitlementOverrideRequest) returns (SetEntitlementOverrideResponse);
+  rpc RemoveEntitlementOverride(RemoveEntitlementOverrideRequest) returns (RemoveEntitlementOverrideResponse);
+  rpc SetTenantTax(SetTenantTaxRequest) returns (SetTenantTaxResponse);
+  rpc RecordPayment(RecordPaymentRequest) returns (RecordPaymentResponse);
+  rpc VoidInvoice(VoidInvoiceRequest) returns (VoidInvoiceResponse);
+}

@@ -10,7 +10,7 @@ const config: NextConfig = {
   ...(dev ? {} : { output: 'export' as const }),
   reactStrictMode: true,
   poweredByHeader: false,
-  transpilePackages: ['@bloomonn/ui'],
+  transpilePackages: ['@bloomonn/ui', '@bloomonn/web-kit'],
   images: { unoptimized: true },
   // Development only: forward the API to the local gateway, keeping the browser's Host.
   ...(dev

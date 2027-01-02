@@ -148,9 +148,16 @@ beforeAll(async () => {
       DATABASE_URL: required('TEST_DB_APP_URL'),
       GRPC_INSECURE_LOCAL: 'true',
       PLATFORM_BASE_DOMAIN: 'bloomonn.test',
+      PUBLIC_SCHEME: 'http',
+      KAFKA_BROKERS: required('TEST_KAFKA_BROKERS'),
+      IDENTITY_GRPC_ADDRESS: '127.0.0.1:1',
+      EMAIL_FROM: 'Bloomonn <no-reply@example.test>',
+      BILLING_ISSUER_NAME: 'Test Issuer',
+      BILLING_ISSUER_ADDRESS: '1 Test Street',
     }),
     logger,
-    { url: `127.0.0.1:${tenancyPort}` },
+    // Only the registry is needed here, so provisioning and billing stay idle.
+    { url: `127.0.0.1:${tenancyPort}`, workers: false },
   );
   await tenancy.start();
 

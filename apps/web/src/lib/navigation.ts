@@ -58,6 +58,7 @@ export const NAVIGATION: readonly NavSection[] = [
     icon: Settings,
     links: [
       { href: '/settings/invitations', label: 'Invite people', permission: 'member:invite' },
+      { href: '/settings/billing', label: 'Plan and billing', permission: 'billing:read' },
       { href: '/settings/audit', label: 'Audit log', permission: 'audit:read' },
     ],
   },
