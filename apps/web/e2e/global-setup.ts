@@ -19,7 +19,7 @@ function envOf(dir: string): Record<string, string> {
 
 /**
  * A fresh owner per run, in both demo organisations, so the tests can enrol an authenticator from
- * scratch every time. Uses the development-only bootstrap tool, as the demo seed does.
+ * scratch every time, and a fresh console operator. Uses the same tools as the demo seed.
  */
 export default async function globalSetup() {
   const run = randomBytes(4).toString('hex');
@@ -51,5 +51,25 @@ export default async function globalSetup() {
     );
     if (result.status !== 0) throw new Error(result.stderr);
   }
-  writeFileSync(join(root, 'apps/web/test-results-run.json'), JSON.stringify({ run, owner }));
+  const operator = `operator-${run}@e2e.example`;
+  const added = spawnSync(
+    'node',
+    [
+      join(root, 'services/identity/dist/operator-cli.js'),
+      '--email',
+      operator,
+      '--name',
+      'Devi Nair',
+      '--role',
+      'admin',
+      '--by',
+      'e2e',
+    ],
+    { env: { ...process.env, ...identity }, encoding: 'utf8' },
+  );
+  if (added.status !== 0) throw new Error(added.stderr);
+  writeFileSync(
+    join(root, 'apps/web/test-results-run.json'),
+    JSON.stringify({ run, owner, operator }),
+  );
 }

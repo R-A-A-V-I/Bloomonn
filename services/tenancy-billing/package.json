@@ -2,7 +2,7 @@
   "name": "@bloomonn/tenancy-billing",
   "version": "0.0.0",
   "private": true,
-  "description": "Tenancy service: the tenant registry (tenants, cells, data regions, verified domains) that the gateway resolves every request through. Billing joins in Phase 2.",
+  "description": "Tenancy service: the tenant registry (tenants, cells, data regions, verified domains) that the gateway resolves every request through, provisioning, plans, subscriptions, entitlements and invoices.",
   "type": "module",
   "bin": {
     "bloomonn-tenancy-seed": "./dist/seed.js"
@@ -19,8 +19,13 @@
   "dependencies": {
     "@bloomonn/contracts": "workspace:*",
     "@bloomonn/db": "workspace:*",
+    "@bloomonn/email": "workspace:*",
+    "@bloomonn/grpc": "workspace:*",
+    "@bloomonn/i18n": "workspace:*",
+    "@bloomonn/messaging": "workspace:*",
     "@bloomonn/observability": "workspace:*",
     "@bloomonn/service-kit": "workspace:*",
+    "@bloomonn/tenant-context": "workspace:*",
     "@grpc/grpc-js": "1.14.7",
     "@nestjs/common": "12.6.3",
     "@nestjs/core": "12.6.3",

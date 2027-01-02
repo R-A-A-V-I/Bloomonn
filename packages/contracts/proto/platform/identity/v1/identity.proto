@@ -83,6 +83,38 @@ message AcceptInvitationResponse {
   repeated string role_keys = 1;
 }
 
+message ResolveOperatorRequest {
+  string cookie_header = 1;
+}
+
+message ResolveOperatorResponse {
+  User user = 1;
+  Session session = 2;
+  // "admin", "billing" or "support".
+  string role = 3;
+  // Platform permissions, for example "platform_tenant:manage". Empty until the session has MFA.
+  repeated string permissions = 4;
+  bool step_up_required = 5;
+}
+
+message ProvisionTenantAccessRequest {
+  string owner_email = 1;
+  string owner_name = 2;
+}
+
+message ProvisionTenantAccessResponse {
+  string owner_user_id = 1;
+}
+
+message SendOwnerWelcomeRequest {
+  string owner_user_id = 1;
+  string organisation_name = 2;
+  // https URL on the tenant's host where the owner signs in.
+  string sign_in_url = 3;
+}
+
+message SendOwnerWelcomeResponse {}
+
 service IdentityService {
   // Authenticates the session and returns the person's membership in the current tenant.
   // UNAUTHENTICATED without a valid session; PERMISSION_DENIED without an active membership.
@@ -93,4 +125,11 @@ service IdentityService {
   rpc CreateInvitation(CreateInvitationRequest) returns (CreateInvitationResponse);
   // The signed-in person's verified email must match the invitation.
   rpc AcceptInvitation(AcceptInvitationRequest) returns (AcceptInvitationResponse);
+  // Authenticates a Bloomonn platform operator. Runs without tenant context. PERMISSION_DENIED for
+  // everyone who is not an active operator, whatever their tenant roles.
+  rpc ResolveOperator(ResolveOperatorRequest) returns (ResolveOperatorResponse);
+  // Creates the tenant's system roles and first owner. Idempotent. Only the tenancy service may call it.
+  rpc ProvisionTenantAccess(ProvisionTenantAccessRequest) returns (ProvisionTenantAccessResponse);
+  // Emails an owner of the current tenant where to sign in. Only the tenancy service may call it.
+  rpc SendOwnerWelcome(SendOwnerWelcomeRequest) returns (SendOwnerWelcomeResponse);
 }

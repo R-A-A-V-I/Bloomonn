@@ -1,7 +1,7 @@
 /**
  * Needs the local stack (infra/docker): TEST_DB_OWNER_URL, TEST_DB_APP_URL and TEST_KAFKA_BROKERS.
  */
-import { randomUUID } from 'node:crypto';
+import { randomBytes, randomUUID } from 'node:crypto';
 import pg from 'pg';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { createEvent, type EventEnvelope } from '@bloomonn/contracts';
@@ -25,7 +25,14 @@ function required(name: string): string {
 }
 
 const ownerUrl = required('TEST_DB_OWNER_URL');
-const appUrl = required('TEST_DB_APP_URL');
+/** A schema of its own: the services' real outbox tables live in `public` of the same database. */
+const schema = `messaging_it_${randomBytes(4).toString('hex')}`;
+const inSchema = (url: string) => {
+  const parsed = new URL(url);
+  parsed.searchParams.set('options', `-c search_path=${schema}`);
+  return parsed.toString();
+};
+const appUrl = inSchema(required('TEST_DB_APP_URL'));
 const brokers = required('TEST_KAFKA_BROKERS').split(',');
 const CELL = 'cell-test';
 const A = randomUUID();
@@ -59,7 +66,12 @@ async function ownerQuery(text: string): Promise<void> {
 beforeAll(async () => {
   owner = new pg.Client({ connectionString: ownerUrl });
   await owner.connect();
-  await ownerQuery('DROP TABLE IF EXISTS processed_events; DROP TABLE IF EXISTS outbox_events;');
+  const appRole = new URL(appUrl).username;
+  await ownerQuery(`CREATE SCHEMA ${schema};
+    GRANT USAGE ON SCHEMA ${schema} TO "${appRole}";
+    ALTER DEFAULT PRIVILEGES IN SCHEMA ${schema} GRANT SELECT, INSERT, UPDATE, DELETE ON TABLES TO "${appRole}";
+    ALTER DEFAULT PRIVILEGES IN SCHEMA ${schema} GRANT USAGE, SELECT ON SEQUENCES TO "${appRole}";
+    SET search_path = ${schema}`);
   await ownerQuery(outboxMigration.up);
   db = new Database({
     connectionString: appUrl,
@@ -72,6 +84,7 @@ beforeAll(async () => {
 afterAll(async () => {
   await db.close();
   await ownerQuery(outboxMigration.down);
+  await ownerQuery(`DROP SCHEMA ${schema} CASCADE`);
   await owner.end();
 });
 

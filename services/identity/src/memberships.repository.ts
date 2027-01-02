@@ -111,6 +111,13 @@ export const memberships = {
     return row.id;
   },
 
+  userEmail(tx: QueryExecutor, userId: string) {
+    return tx.maybeOne(
+      z.object({ email: z.string() }),
+      sql`SELECT "email" AS email FROM auth_user WHERE "id" = ${userId}`,
+    );
+  },
+
   async createInvitation(
     tx: QueryExecutor,
     input: {

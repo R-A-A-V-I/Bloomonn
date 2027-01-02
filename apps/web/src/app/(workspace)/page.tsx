@@ -3,7 +3,7 @@
 import { Badge, Button, Card } from '@bloomonn/ui';
 import { KeyRound, ShieldCheck, ShieldAlert } from 'lucide-react';
 import Link from 'next/link';
-import { PageHeader } from '@/components/page-header';
+import { PageHeader } from '@bloomonn/web-kit';
 import { useSession } from '@/lib/session';
 
 const ROLE_NAMES: Record<string, string> = {

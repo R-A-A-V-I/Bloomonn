@@ -3,6 +3,7 @@
  * Needs the local stack and:
  *   TEST_DB_OWNER_URL  postgres://tenancy_owner:...@127.0.0.1:5432/tenancy
  *   TEST_DB_APP_URL    postgres://tenancy_app:...@127.0.0.1:5432/tenancy
+ *   TEST_KAFKA_BROKERS 127.0.0.1:9092
  */
 import 'reflect-metadata';
 import { randomBytes } from 'node:crypto';
@@ -30,6 +31,22 @@ const ownerUrl = required('TEST_DB_OWNER_URL');
 const appUrl = required('TEST_DB_APP_URL');
 const suffix = randomBytes(4).toString('hex');
 const BASE = 'bloomonn.test';
+/** Settings the service needs to start; nothing here calls identity or sends email. */
+const baseEnv = {
+  NODE_ENV: 'test',
+  CELL_ID: 'cell-test',
+  GRPC_INSECURE_LOCAL: 'true',
+  PLATFORM_BASE_DOMAIN: BASE,
+  LOG_LEVEL: 'fatal',
+  KAFKA_BROKERS: required('TEST_KAFKA_BROKERS'),
+  KAFKA_REPLICATION_FACTOR: '1',
+  IDENTITY_GRPC_ADDRESS: '127.0.0.1:1',
+  EMAIL_TRANSPORT: 'smtp',
+  EMAIL_FROM: 'Bloomonn <no-reply@bloomonn.test>',
+  SMTP_HOST: '127.0.0.1',
+  BILLING_ISSUER_NAME: 'Test Issuer',
+  BILLING_ISSUER_ADDRESS: '1 Test Street',
+};
 const here = dirname(fileURLToPath(import.meta.url));
 
 async function freePort(): Promise<number> {
@@ -91,16 +108,10 @@ beforeAll(async () => {
   );
 
   const port = await freePort();
-  const config = loadConfig(tenancyEnvSchema, {
-    NODE_ENV: 'test',
-    CELL_ID: 'cell-test',
-    DATABASE_URL: appUrl,
-    GRPC_INSECURE_LOCAL: 'true',
-    PLATFORM_BASE_DOMAIN: BASE,
-    LOG_LEVEL: 'fatal',
-  });
+  const config = loadConfig(tenancyEnvSchema, { ...baseEnv, DATABASE_URL: appUrl });
   service = await createTenancyService(config, createLogger({ service: 'test', level: 'fatal' }), {
     url: `127.0.0.1:${port}`,
+    workers: false,
   });
   await service.start();
 
@@ -203,19 +214,18 @@ describe('tenant registry over gRPC', () => {
 });
 
 describe('registry database safety', () => {
-  it('gives the runtime role read-only access to the registry', async () => {
+  it('lets the runtime role change a status, never an address, a cell or the list itself', async () => {
     const app = new pg.Client({ connectionString: appUrl });
     await app.connect();
     try {
-      await expect(
-        app.query(
-          `INSERT INTO tenants (slug, display_name, status, cell_id, default_data_region)
-           VALUES ('intruder-${suffix}', 'x', 'active', 'cell-test', 'ap-south-1')`,
-        ),
-      ).rejects.toMatchObject({ code: '42501' });
-      await expect(
-        app.query(`UPDATE tenants SET status = 'active' WHERE tenant_id = $1`, [tenants.suspended]),
-      ).rejects.toMatchObject({ code: '42501' });
+      for (const statement of [
+        `UPDATE tenants SET slug = 'stolen-${suffix}'`,
+        `UPDATE tenants SET cell_id = 'cell-other'`,
+        `DELETE FROM tenants`,
+        `INSERT INTO tenant_domains (hostname, tenant_id) VALUES ('x.example', '${tenants.active}')`,
+      ]) {
+        await expect(app.query(statement), statement).rejects.toMatchObject({ code: '42501' });
+      }
     } finally {
       await app.end();
     }
@@ -227,13 +237,7 @@ describe('registry database safety', () => {
   });
 
   it('refuses to start with the owner role', async () => {
-    const config = loadConfig(tenancyEnvSchema, {
-      NODE_ENV: 'test',
-      CELL_ID: 'cell-test',
-      DATABASE_URL: ownerUrl,
-      GRPC_INSECURE_LOCAL: 'true',
-      PLATFORM_BASE_DOMAIN: BASE,
-    });
+    const config = loadConfig(tenancyEnvSchema, { ...baseEnv, DATABASE_URL: ownerUrl });
     await expect(
       createTenancyService(config, createLogger({ service: 'test', level: 'fatal' })),
     ).rejects.toThrow(/owns tables/);

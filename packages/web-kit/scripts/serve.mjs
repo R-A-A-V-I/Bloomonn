@@ -1,13 +1,12 @@
 // Serves the static build the way the production edge does: pages from out/, the API at /v1
 // forwarded to the gateway with the browser's Host, and the security headers from csp.mjs.
-// For local use and the browser tests; production uses the edge proxy with the same rules.
+// Run from the app's folder, for local use and the browser tests; production uses the edge proxy with the same rules.
 import { createReadStream } from 'node:fs';
 import { readFile, stat } from 'node:fs/promises';
 import { createServer, request as forward } from 'node:http';
-import { dirname, extname, join, normalize, sep } from 'node:path';
-import { fileURLToPath } from 'node:url';
+import { basename, extname, join, normalize, sep } from 'node:path';
 
-const root = join(dirname(fileURLToPath(import.meta.url)), '..', 'out');
+const root = join(process.cwd(), 'out');
 const gateway = new URL(process.env.BLOOMONN_DEV_GATEWAY ?? 'http://127.0.0.1:8080');
 const [host = '127.0.0.1', port = '3000'] = (
   process.env.WEB_BIND_ADDRESS ?? '127.0.0.1:3000'
@@ -100,5 +99,7 @@ const server = createServer(async (req, res) => {
 });
 
 server.listen(Number(port), host, () => {
-  console.log(`Bloomonn web on http://${host}:${port}, API via ${gateway.origin}`);
+  console.log(
+    `Bloomonn ${basename(process.cwd())} on http://${host}:${port}, API via ${gateway.origin}`,
+  );
 });

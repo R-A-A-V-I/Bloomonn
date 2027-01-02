@@ -1,13 +1,13 @@
 #!/usr/bin/env node
 /**
- * One command for the whole Phase 1 stack on a developer machine:
+ * One command for the whole platform on a developer machine:
  *
  *   docker compose -f infra/docker/compose.yaml --env-file infra/docker/.env up -d
  *   pnpm build
  *   node scripts/local-stack.mjs [--demo]
  *
  * Runs every service's migrations, optionally seeds the two-tenant demo, then starts tenancy,
- * identity, audit, the gateway and the web app, and stops them all on Ctrl+C. Each service reads its
+ * identity, audit, the gateway, the web app (port 3000) and the operator console (port 3100), and stops them all on Ctrl+C. Each service reads its
  * own .env (or .env.example). Secrets that must not be committed (AUTH_SECRET, PAGE_CURSOR_SECRET)
  * are generated once into .local/secrets.json, which git ignores. Refused when NODE_ENV=production.
  */
@@ -102,7 +102,11 @@ const DEMO = [
   },
 ];
 
+/** Bloomonn's own staff in the demo: signs in at the console, never at an organisation. */
+const DEMO_OPERATOR = { email: 'operator@bloomonn.example', name: 'Devi Nair' };
+
 async function seedDemo() {
+  const ids = {};
   const { default: pg } = await import(
     join(root, 'services/tenancy-billing/node_modules/pg/lib/index.js')
   );
@@ -129,6 +133,7 @@ async function seedDemo() {
         );
         tenantId = JSON.parse(out).tenantId;
       }
+      ids[org.slug] = tenantId;
       for (const owner of org.owners) {
         run(
           'node',
@@ -151,6 +156,35 @@ async function seedDemo() {
         `demo: ${org.name} at http://${org.slug}.${base}:3000 (owners: ${org.owners.map((o) => o.email).join(', ')})`,
       );
     }
+    run(
+      'node',
+      [
+        join(root, 'services/tenancy-billing/dist/demo-billing.js'),
+        '--trial',
+        ids.acme,
+        '--paying',
+        ids.globex,
+      ],
+      tenancy,
+    );
+    run(
+      'node',
+      [
+        join(root, 'services/identity/dist/operator-cli.js'),
+        '--email',
+        DEMO_OPERATOR.email,
+        '--name',
+        DEMO_OPERATOR.name,
+        '--role',
+        'admin',
+        '--by',
+        'local-demo',
+      ],
+      byName.identity.env,
+    );
+    console.log(
+      `demo: operator console at http://console.${byName.gateway.env.PLATFORM_BASE_DOMAIN}:3100 (operator: ${DEMO_OPERATOR.email})`,
+    );
   } finally {
     await client.end();
   }
@@ -192,18 +226,25 @@ process.on('SIGTERM', () => stop(0));
 for (const service of services) {
   start(service.name, 'node', ['dist/main.js'], service.env, join(root, service.dir));
 }
-const web = join(root, 'apps/web');
-if (existsSync(join(web, 'out', '_security-headers.json'))) {
-  const gatewayAddress = byName.gateway.env.HTTP_BIND_ADDRESS ?? '127.0.0.1:8080';
+const gatewayAddress = byName.gateway.env.HTTP_BIND_ADDRESS ?? '127.0.0.1:8080';
+for (const app of [
+  { name: 'web', dir: 'apps/web', address: '127.0.0.1:3000' },
+  { name: 'console', dir: 'apps/control-plane', address: '127.0.0.1:3100' },
+]) {
+  const dir = join(root, app.dir);
+  if (!existsSync(join(dir, 'out', '_security-headers.json'))) {
+    console.log(`${app.name}: no build found in ${app.dir}; run \`pnpm build\` first.`);
+    continue;
+  }
   start(
-    'web',
+    app.name,
     'node',
-    ['scripts/serve.mjs'],
-    { ...process.env, BLOOMONN_DEV_GATEWAY: `http://${gatewayAddress}` },
-    web,
-  );
-} else {
-  console.log(
-    'web: no build found (pnpm --filter @bloomonn/web build); start it with `pnpm --filter @bloomonn/web dev`.',
+    [join(root, 'packages/web-kit/scripts/serve.mjs')],
+    {
+      ...process.env,
+      WEB_BIND_ADDRESS: app.address,
+      BLOOMONN_DEV_GATEWAY: `http://${gatewayAddress}`,
+    },
+    dir,
   );
 }

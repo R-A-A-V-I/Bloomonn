@@ -3,10 +3,17 @@ import { Reflector } from '@nestjs/core';
 import type { FastifyReply, FastifyRequest } from 'fastify';
 import { authorize, PERMISSION_KEY, PUBLIC_KEY, type Scope } from '@bloomonn/authz';
 import { runWithTenantContext } from '@bloomonn/tenant-context';
-import { GATEWAY_CONFIG, IDENTITY_CLIENT, RATE_LIMITER } from './tokens.js';
+import { ENTITLEMENTS, GATEWAY_CONFIG, IDENTITY_CLIENT, RATE_LIMITER } from './tokens.js';
 import type { GatewayConfig } from './config.js';
-import { AUTHENTICATED_KEY, TENANT_OPTIONAL_KEY } from './decorators.js';
+import {
+  AUTHENTICATED_KEY,
+  FEATURE_KEY,
+  OPERATOR_KEY,
+  PLATFORM_PERMISSION_KEY,
+  TENANT_OPTIONAL_KEY,
+} from './decorators.js';
 import { enforceRateLimit } from './edge.js';
+import type { Entitlements } from './entitlements.js';
 import type { IdentityClient } from './identity-client.js';
 import { problem } from './problem.js';
 import type { RateLimiter } from './rate-limit.js';
@@ -17,7 +24,9 @@ export const GATEWAY_ACTOR = { type: 'service' as const, id: 'api-gateway' };
 /**
  * Deny by default. Every route declares @Public, @Authenticated or @RequirePermission; a route with
  * none is refused. For the others the session is checked by identity (which also checks membership
- * of the tenant and drops privileged roles without MFA), then the permission is checked here.
+ * of the tenant and drops privileged roles without MFA), then the permission is checked here, and
+ * with @RequireFeature the organisation's plan. Operator routes exist on the console address only and
+ * never look at tenant roles.
  */
 @Injectable()
 export class GatewayGuard implements CanActivate {
@@ -26,6 +35,7 @@ export class GatewayGuard implements CanActivate {
     @Inject(IDENTITY_CLIENT) private readonly identity: IdentityClient,
     @Inject(RATE_LIMITER) private readonly limiter: RateLimiter,
     @Inject(GATEWAY_CONFIG) private readonly config: GatewayConfig,
+    @Inject(ENTITLEMENTS) private readonly entitlements: Entitlements,
   ) {}
 
   async canActivate(context: ExecutionContext): Promise<boolean> {
@@ -36,6 +46,14 @@ export class GatewayGuard implements CanActivate {
     const reply = http.getResponse<FastifyReply>();
     const state = request.gateway;
     const tenant = state.tenant;
+
+    const platformPermission = this.reflector.getAllAndOverride<string | undefined>(
+      PLATFORM_PERMISSION_KEY,
+      targets,
+    );
+    if (platformPermission || flag(OPERATOR_KEY)) {
+      return this.checkOperator(request, platformPermission);
+    }
 
     if (!tenant && !flag(TENANT_OPTIONAL_KEY)) {
       throw problem(
@@ -100,6 +118,38 @@ export class GatewayGuard implements CanActivate {
             : 'You do not have access to this',
         );
       }
+    }
+    const feature = this.reflector.getAllAndOverride<string | undefined>(FEATURE_KEY, targets);
+    if (feature) {
+      const enabled = await runWithTenantContext({ ...base, actor: GATEWAY_ACTOR }, () =>
+        this.entitlements.recent(),
+      );
+      if (!enabled.includes(feature)) {
+        throw problem('FAILED_PRECONDITION', "This module is not part of your organisation's plan");
+      }
+    }
+    return true;
+  }
+
+  private async checkOperator(
+    request: FastifyRequest,
+    permission: string | undefined,
+  ): Promise<boolean> {
+    const state = request.gateway;
+    // Elsewhere these routes do not exist.
+    if (!state.console) throw problem('NOT_FOUND', 'Not found');
+    const cookie = typeof request.headers.cookie === 'string' ? request.headers.cookie : '';
+    if (!cookie) throw problem('UNAUTHENTICATED', 'Sign-in required');
+    const operator = await this.identity.resolveOperator(cookie, state.correlationId);
+    if (!operator.user?.userId) throw problem('UNAUTHENTICATED', 'Sign-in required');
+    state.operator = operator;
+    if (permission && !operator.permissions.includes(permission)) {
+      throw problem(
+        'PERMISSION_DENIED',
+        operator.stepUpRequired
+          ? 'Verify with your second factor to use this'
+          : 'You do not have access to this',
+      );
     }
     return true;
   }

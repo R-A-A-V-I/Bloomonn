@@ -11,6 +11,9 @@ export const IDENTITY_PERMISSIONS = [
   'tenant:manage',
 ] as const;
 
+/** Owned by the tenancy and billing service; only the owner role has them by default. */
+export const BILLING_PERMISSIONS = ['billing:read', 'billing:manage'] as const;
+
 export interface SystemRole {
   key: string;
   name: string;
@@ -23,7 +26,12 @@ const tenantWide = (permissions: readonly string[]): Grant[] =>
 
 /** Roles every tenant starts with. Owner and admin are privileged: they need MFA to take effect. */
 export const SYSTEM_ROLES: readonly SystemRole[] = [
-  { key: 'owner', name: 'Owner', privileged: true, grants: tenantWide(IDENTITY_PERMISSIONS) },
+  {
+    key: 'owner',
+    name: 'Owner',
+    privileged: true,
+    grants: tenantWide([...IDENTITY_PERMISSIONS, ...BILLING_PERMISSIONS]),
+  },
   {
     key: 'admin',
     name: 'Administrator',

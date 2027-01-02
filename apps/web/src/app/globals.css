@@ -3,6 +3,7 @@
 @import '@fontsource-variable/figtree/wght.css';
 
 @source '../../../../packages/ui/src';
+@source '../../../../packages/web-kit/src';
 
 @layer base {
   html {

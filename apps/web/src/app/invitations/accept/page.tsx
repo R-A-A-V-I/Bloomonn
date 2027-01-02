@@ -3,9 +3,9 @@
 import { Button, StateView } from '@bloomonn/ui';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { Suspense, useEffect, useRef, useState } from 'react';
-import { AuthFrame } from '@/components/auth-frame';
+import { AuthFrame } from '@bloomonn/web-kit';
 import { api, ApiError } from '@/lib/api';
-import { getAuthSession } from '@/lib/auth-session';
+import { getAuthSession } from '@bloomonn/web-kit';
 
 type State = { status: 'working' } | { status: 'failed'; title: string; message: string };
 

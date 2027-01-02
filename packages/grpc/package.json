@@ -22,6 +22,7 @@
     "@bloomonn/contracts": "workspace:*",
     "@bloomonn/tenant-context": "workspace:*",
     "@grpc/grpc-js": "1.14.7",
+    "@grpc/proto-loader": "0.8.1",
     "@nestjs/common": "12.6.3",
     "@nestjs/core": "12.6.3",
     "@nestjs/microservices": "12.6.3",

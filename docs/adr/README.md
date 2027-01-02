@@ -16,5 +16,6 @@ Every significant technical decision is recorded here before implementation, as 
 | [0009](0009-key-management.md)                  | Key management with AWS KMS                                     | Accepted |
 | [0010](0010-standalone-product-argon-ready.md)  | Standalone product, ready to become the Argon HRMS base         | Accepted |
 | [0011](0011-client-apps-nextjs-and-electron.md) | Client apps with Next.js, Electron and React Native, no Flutter | Accepted |
+| [0012](0012-control-plane-and-billing.md)       | Control plane, subscriptions and billing                        | Proposed |
 
 Statuses: Proposed, Accepted, Superseded by ADR-NNNN, Deprecated.

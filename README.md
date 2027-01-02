@@ -39,9 +39,10 @@ pnpm format:check
 
 Local services (PostgreSQL, Valkey, Kafka, object storage, mail capture and observability):
 see [the local environment runbook](docs/runbooks/local-environment.md). To run every service and
-the web app with a two-tenant demo, `node scripts/local-stack.mjs --demo`; see
+the web apps with a two-tenant demo, `node scripts/local-stack.mjs --demo`; see
 [the web app runbook](docs/runbooks/web-app.md). Tenant isolation controls and their tests:
-[docs/security/tenant-isolation.md](docs/security/tenant-isolation.md). Phase 1 exit evidence:
-[docs/engineering/phase-1-exit.md](docs/engineering/phase-1-exit.md).
+[docs/security/tenant-isolation.md](docs/security/tenant-isolation.md). Setting up
+customers and billing: [the control plane runbook](docs/runbooks/control-plane.md). Exit evidence:
+[Phase 1](docs/engineering/phase-1-exit.md), [Phase 2](docs/engineering/phase-2-exit.md).
 
 Commits follow [Conventional Commits](https://www.conventionalcommits.org/), checked by a commit hook.

@@ -1,0 +1,5 @@
+{
+  "extends": "@bloomonn/tsconfig/nextjs.json",
+  "compilerOptions": { "types": ["node"], "incremental": false },
+  "include": ["src"]
+}

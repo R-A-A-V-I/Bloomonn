@@ -1,0 +1,38 @@
+{
+  "name": "@bloomonn/web-kit",
+  "version": "0.0.0",
+  "private": true,
+  "description": "What the web workspace and the operator console share: the API client, sign-in and second-factor pages, billing views, and the scripts that build and serve a static app.",
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts",
+    "./api": "./src/api.ts"
+  },
+  "sideEffects": false,
+  "scripts": {
+    "typecheck": "tsc -p tsconfig.json --noEmit",
+    "test": "vitest run --dir src"
+  },
+  "dependencies": {
+    "@bloomonn/contracts": "workspace:*",
+    "@bloomonn/i18n": "workspace:*",
+    "@bloomonn/ui": "workspace:*",
+    "lucide-react": "1.98.0",
+    "qrcode": "1.5.4"
+  },
+  "peerDependencies": {
+    "next": "16.5.3",
+    "react": "^19.3.0",
+    "react-dom": "^19.3.0"
+  },
+  "devDependencies": {
+    "@bloomonn/tsconfig": "workspace:*",
+    "@types/node": "22.20.8",
+    "@types/qrcode": "1.5.6",
+    "@types/react": "19.3.4",
+    "@types/react-dom": "19.3.0",
+    "next": "16.5.3",
+    "react": "19.3.1",
+    "react-dom": "19.3.1"
+  }
+}

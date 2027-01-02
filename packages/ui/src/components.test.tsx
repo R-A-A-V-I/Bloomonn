@@ -1,7 +1,18 @@
 import { cleanup, fireEvent, render, screen } from '@testing-library/react';
 import axe from 'axe-core';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { Alert, Avatar, Badge, Button, Card, Field, Logo, StateView } from './index.js';
+import {
+  Alert,
+  Avatar,
+  Badge,
+  Button,
+  Card,
+  Dialog,
+  Field,
+  Logo,
+  SelectField,
+  StateView,
+} from './index.js';
 
 afterEach(cleanup);
 
@@ -48,6 +59,42 @@ describe('Field', () => {
       'Use your company address',
       'Enter a valid email',
     ]);
+    await expectAccessible(container);
+  });
+});
+
+describe('SelectField', () => {
+  it('labels the select and links its error', async () => {
+    const { container } = render(
+      <SelectField label="Plan" error="Choose a plan">
+        <option value="a">Starter</option>
+      </SelectField>,
+    );
+    const select = screen.getByLabelText('Plan');
+    expect(select.getAttribute('aria-invalid')).toBe('true');
+    expect(select.getAttribute('aria-describedby')).toMatch(/-error$/);
+    await expectAccessible(container);
+  });
+});
+
+describe('Dialog', () => {
+  it('opens as a named modal and asks to close on Escape and on the button', async () => {
+    // jsdom has no showModal; the browser tests cover focus.
+    HTMLDialogElement.prototype.showModal = vi.fn(function (this: HTMLDialogElement) {
+      this.open = true;
+    });
+    HTMLDialogElement.prototype.close = vi.fn();
+    const onClose = vi.fn();
+    const { container } = render(
+      <Dialog open onClose={onClose} title="Suspend Acme" description="People lose access.">
+        <Button>Suspend</Button>
+      </Dialog>,
+    );
+    const dialog = screen.getByRole('dialog', { name: 'Suspend Acme' });
+    expect(HTMLDialogElement.prototype.showModal).toHaveBeenCalledOnce();
+    fireEvent(dialog, new Event('cancel', { cancelable: true }));
+    fireEvent.click(screen.getByRole('button', { name: 'Close' }));
+    expect(onClose).toHaveBeenCalledTimes(2);
     await expectAccessible(container);
   });
 });

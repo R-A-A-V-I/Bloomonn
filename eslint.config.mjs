@@ -15,9 +15,9 @@ export default tseslint.config(
       '**/.turbo/**',
       'apps/mobile/**',
       '**/src/gen/**',
-      'apps/web/next-env.d.ts',
-      'apps/web/playwright-report/**',
-      'apps/web/test-results/**',
+      '**/next-env.d.ts',
+      '**/playwright-report/**',
+      '**/test-results/**',
     ],
   },
   js.configs.recommended,
@@ -44,13 +44,18 @@ export default tseslint.config(
     },
   },
   {
-    // Browser code: the web app and the component library.
-    files: ['apps/web/src/**', 'packages/ui/src/**'],
+    // Browser code: the web apps and the packages they share.
+    files: [
+      'apps/web/src/**',
+      'apps/control-plane/src/**',
+      'packages/ui/src/**',
+      'packages/web-kit/src/**',
+    ],
     languageOptions: { globals: { ...globals.browser } },
   },
   {
     // Build and local-server scripts print progress to the terminal.
-    files: ['apps/web/scripts/**', 'scripts/**'],
+    files: ['packages/web-kit/scripts/**', 'scripts/**'],
     rules: { 'no-console': 'off' },
   },
   prettier,

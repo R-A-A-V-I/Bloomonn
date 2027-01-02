@@ -26,7 +26,7 @@ import { auditEnvSchema } from '@bloomonn/audit/src/config.js';
 import { createAuditService, type AuditRuntime } from '@bloomonn/audit/src/server.js';
 import { bootstrapTenantAccess } from '@bloomonn/identity/src/bootstrap.js';
 import { identityEnvSchema } from '@bloomonn/identity/src/config.js';
-import type { EmailMessage, EmailSender } from '@bloomonn/identity/src/email.js';
+import type { EmailMessage, EmailSender } from '@bloomonn/email';
 import { createIdentityService, type IdentityRuntime } from '@bloomonn/identity/src/server.js';
 import { tenancyEnvSchema } from '@bloomonn/tenancy-billing/src/config.js';
 import { createTenancyService } from '@bloomonn/tenancy-billing/src/server.js';
@@ -43,7 +43,8 @@ const here = dirname(fileURLToPath(import.meta.url));
 const services = join(here, '..', '..', '..', 'services');
 const suffix = randomBytes(4).toString('hex');
 const BASE = 'bloomonn.test';
-const CELL = 'cell-test';
+// Its own cell, so no other test's provisioning worker picks up this run's work.
+const CELL = `cell-gw-${suffix}`;
 const slugs = {
   a: `gw-a-${suffix}`,
   b: `gw-b-${suffix}`,
@@ -55,6 +56,8 @@ const HOST_B = `${slugs.b}.${BASE}`;
 const alice = `alice-${suffix}@example.test`;
 const bob = `bob-${suffix}@example.test`;
 const carol = `carol-${suffix}@example.test`;
+const CONSOLE = `console.${BASE}`;
+const STRIPE_SECRET = `unit-${suffix}`;
 const randomNet = () =>
   `2001:db8:${randomBytes(2).toString('hex')}:${randomBytes(2).toString('hex')}::${randomBytes(1).toString('hex')}`;
 // A fresh client network per run, so earlier runs' rate-limit counters do not apply.
@@ -167,25 +170,31 @@ function sessionCookie(response: Response): string {
 
 const email = new CapturingEmail();
 
-async function signIn(address: string, host = HOST_A): Promise<string> {
+async function signIn(address: string, host = HOST_A, ip = CLIENT_IP): Promise<string> {
   const sent = await send('POST', '/v1/auth/email-otp/send-verification-otp', {
     host,
+    ip,
     body: { email: address, type: 'sign-in' },
   });
   expect(sent.status, JSON.stringify(sent.body)).toBe(200);
   const code = /(\d{6})/.exec(email.lastTo(address).subject)?.[1];
   if (!code) throw new Error('no code in email');
   return sessionCookie(
-    await send('POST', '/v1/auth/sign-in/email-otp', { host, body: { email: address, otp: code } }),
+    await send('POST', '/v1/auth/sign-in/email-otp', {
+      host,
+      ip,
+      body: { email: address, otp: code },
+    }),
   );
 }
 
-async function stepUp(cookie: string, host = HOST_A): Promise<string> {
-  const enabled = await send('POST', '/v1/auth/two-factor/enable', { host, cookie, body: {} });
+async function stepUp(cookie: string, host = HOST_A, ip = CLIENT_IP): Promise<string> {
+  const enabled = await send('POST', '/v1/auth/two-factor/enable', { host, ip, cookie, body: {} });
   expect(enabled.status).toBe(200);
   const secret = new URL(String(enabled.body['totpURI'])).searchParams.get('secret') ?? '';
   const verified = await send('POST', '/v1/auth/two-factor/verify-totp', {
     host,
+    ip,
     cookie,
     body: { code: totp(secret) },
   });
@@ -245,9 +254,17 @@ beforeAll(async () => {
       DATABASE_URL: required('TEST_DB_APP_URL'),
       GRPC_INSECURE_LOCAL: 'true',
       PLATFORM_BASE_DOMAIN: BASE,
+      PUBLIC_SCHEME: 'http',
+      KAFKA_BROKERS: kafka,
+      IDENTITY_GRPC_ADDRESS: `127.0.0.1:${identityGrpc}`,
+      EMAIL_FROM: 'Bloomonn <no-reply@example.test>',
+      BILLING_ISSUER_NAME: 'Test Issuer',
+      BILLING_ISSUER_ADDRESS: '1 Test Street',
+      STRIPE_SECRET_KEY: 'unit-key',
+      STRIPE_WEBHOOK_SECRET: STRIPE_SECRET,
     }),
     logger,
-    { url: `127.0.0.1:${tenancyPort}` },
+    { url: `127.0.0.1:${tenancyPort}`, email },
   );
   await tenancy.start();
 
@@ -394,6 +411,8 @@ describe('sessions and tenants', () => {
     expect(me.body['tenant']).toMatchObject({ tenantId: tenants.a, slug: slugs.a });
     expect(me.body['stepUpRequired']).toBe(true);
     expect(me.body['roleKeys']).toEqual([]);
+    // No subscription yet, so no modules.
+    expect(me.body['entitlements']).toEqual([]);
   });
 
   it('requires a session and membership of the organisation', async () => {
@@ -525,6 +544,213 @@ describe('audit trail', () => {
     expect((await send('GET', '/v1/audit-events?tenantId=x', { cookie: aliceCookie })).status).toBe(
       400,
     );
+  });
+});
+
+describe('control plane', () => {
+  const olga = `olga-${suffix}@example.test`;
+  const dana = `dana-${suffix}@example.test`;
+  const newSlug = `new-${suffix}`;
+  const HOST_NEW = `${newSlug}.${BASE}`;
+  const planKey = `gw_plan_${suffix}`;
+  let operator = '';
+  let owner = '';
+  let tenantId = '';
+  const console = (
+    method: string,
+    path: string,
+    body?: unknown,
+    headers?: Record<string, string>,
+  ) =>
+    send(method, `/v1/platform${path}`, {
+      host: CONSOLE,
+      cookie: operator,
+      ...(body === undefined ? {} : { body }),
+      ...(headers ? { headers } : {}),
+    });
+
+  it('opens only on the console address, to operators with a second factor', async () => {
+    const identityOwner = new pg.Client({
+      connectionString: required('TEST_IDENTITY_DB_OWNER_URL'),
+    });
+    await identityOwner.connect();
+    await identityOwner.query(
+      `WITH person AS (INSERT INTO auth_user ("name", "email", "emailVerified") VALUES ('Olga', $1, false) RETURNING "id")
+       INSERT INTO platform_operators (user_id, role, changed_by) SELECT "id", 'admin', 'test' FROM person`,
+      [olga],
+    );
+    await identityOwner.end();
+
+    operator = await signIn(olga, CONSOLE);
+    const before = await console('GET', '/me');
+    expect(before.body).toMatchObject({ stepUpRequired: true, permissions: [] });
+    expect((await console('GET', '/tenants')).status).toBe(403);
+    operator = await stepUp(operator, CONSOLE);
+    expect((await console('GET', '/tenants')).status).toBe(200);
+
+    // The same routes do not exist elsewhere, and a tenant owner is nobody here.
+    for (const host of [HOST_A, BASE]) {
+      const elsewhere = await send('GET', '/v1/platform/tenants', { host, cookie: operator });
+      expect(elsewhere.status, host).toBe(404);
+    }
+    const tenantOwner = await send('GET', '/v1/platform/tenants', {
+      host: CONSOLE,
+      cookie: aliceCookie,
+    });
+    expect(tenantOwner.status).toBe(403);
+    expect((await send('GET', '/v1/platform/me', { host: CONSOLE })).status).toBe(401);
+    const header = await send('GET', '/v1/platform/me', {
+      host: CONSOLE,
+      cookie: operator,
+      headers: { 'x-tenant-id': tenants.a },
+    });
+    expect(header.status).toBe(400);
+  });
+
+  it('sets up an organisation end to end, and its owner signs in', async () => {
+    const plan = await console('PUT', `/plans/${planKey}`, {
+      name: 'Gateway plan',
+      status: 'active',
+      minSeats: 1,
+      prices: [{ currency: 'INR', interval: 'month', unitAmountMinor: '10000' }],
+      entitlementKeys: ['module.people'],
+    });
+    expect(plan.status, JSON.stringify(plan.body)).toBe(200);
+    const body = {
+      slug: newSlug,
+      displayName: 'New Works',
+      defaultDataRegion: 'ap-south-1',
+      ownerEmail: dana,
+      ownerName: 'Dana',
+      country: 'IN',
+      planKey,
+      currency: 'INR',
+      interval: 'month',
+      seats: 5,
+      trialDays: 0,
+    };
+    expect((await console('POST', '/tenants', body)).status).toBe(400);
+    const key = { 'idempotency-key': randomBytes(16).toString('hex') };
+    const created = await console('POST', '/tenants', body, key);
+    expect(created.status, JSON.stringify(created.body)).toBe(202);
+    tenantId = (created.body['tenant'] as { tenantId: string }).tenantId;
+    const again = await console('POST', '/tenants', body, key);
+    expect((again.body['tenant'] as { tenantId: string }).tenantId).toBe(tenantId);
+
+    await expect
+      .poll(
+        async () =>
+          (
+            (await console('GET', `/tenants/${tenantId}`)).body['provisioning'] as {
+              status: string;
+            }
+          ).status,
+        { timeout: 15_000, interval: 300 },
+      )
+      .toBe('succeeded');
+    expect(email.lastTo(dana).text).toContain(`http://${HOST_NEW}/`);
+
+    // From their own network: sign-in attempts are limited per client address.
+    const ip = randomNet();
+    owner = await stepUp(await signIn(dana, HOST_NEW, ip), HOST_NEW, ip);
+    const me = await send('GET', '/v1/me', { host: HOST_NEW, cookie: owner });
+    expect(me.body).toMatchObject({ roleKeys: ['owner'], entitlements: ['module.people'] });
+  });
+
+  it('shows the owner their own plan and invoices, and lets only them change it', async () => {
+    const mine = (method: string, path: string, body?: unknown) =>
+      send(method, `/v1/billing${path}`, {
+        host: HOST_NEW,
+        cookie: owner,
+        ...(body === undefined ? {} : { body }),
+      });
+    const overview = await mine('GET', '');
+    expect(overview.body['subscription']).toMatchObject({
+      status: 'active',
+      interval: 'month',
+      seats: 5,
+      unitAmountMinor: '10000',
+    });
+    const { version } = overview.body['subscription'] as { version: number };
+    const preview = await mine('POST', '/subscription/preview', {
+      planKey,
+      interval: 'month',
+      seats: 6,
+      version,
+    });
+    expect(preview.body).toMatchObject({ effective: 'now', dueNowMinor: '10000' });
+    const list = await mine('GET', '/invoices');
+    expect(list.body['invoices']).toHaveLength(1);
+    expect(list.body['nextPageToken']).toBeNull();
+
+    const outsider = await send('GET', '/v1/billing', { host: HOST_NEW, cookie: aliceCookie });
+    expect(outsider.status).toBe(403);
+    expect((await send('GET', '/v1/billing', { host: CONSOLE, cookie: operator })).status).toBe(
+      400,
+    );
+  });
+
+  it('accepts a signed Stripe webhook over the exact bytes and refuses a changed one', async () => {
+    const list = await send('GET', '/v1/billing/invoices', { host: HOST_NEW, cookie: owner });
+    const invoice = (list.body['invoices'] as { invoiceId: string; totalMinor: string }[])[0];
+    const at = Math.floor(Date.now() / 1000);
+    const event = {
+      type: 'checkout.session.completed',
+      created: at,
+      data: {
+        object: {
+          id: `cs_${suffix}`,
+          payment_status: 'paid',
+          payment_intent: `pi_gw_${suffix}`,
+          amount_total: Number(invoice?.totalMinor),
+          currency: 'inr',
+          metadata: { bloomonn_tenant_id: tenantId, bloomonn_invoice_id: invoice?.invoiceId },
+        },
+      },
+    };
+    const v1 = createHmac('sha256', STRIPE_SECRET)
+      .update(`${at}.${JSON.stringify(event)}`)
+      .digest('hex');
+    // As Stripe calls it: server to server, without an Origin header's browser meaning.
+    const post = (body: unknown) =>
+      send('POST', '/v1/webhooks/stripe', {
+        host: BASE,
+        body,
+        headers: { 'stripe-signature': `t=${at},v1=${v1}` },
+      });
+    expect((await post({ ...event, created: at + 1 })).status).toBe(401);
+    expect((await post(event)).status).toBe(200);
+    const paid = await send('GET', `/v1/billing/invoices/${invoice?.invoiceId}`, {
+      host: HOST_NEW,
+      cookie: owner,
+    });
+    expect((paid.body['invoice'] as { status: string }).status).toBe('paid');
+  });
+
+  it('suspends and reactivates, and records who did it in the organisation audit log', async () => {
+    const reason = { reason: 'Requested by the owner' };
+    expect((await console('POST', `/tenants/${tenantId}/suspension`, reason)).status).toBe(200);
+    expect((await send('GET', '/v1/me', { host: HOST_NEW, cookie: owner })).status).toBe(422);
+    expect((await console('POST', `/tenants/${tenantId}/reactivation`, reason)).status).toBe(200);
+    expect((await send('GET', '/v1/me', { host: HOST_NEW, cookie: owner })).status).toBe(200);
+
+    await expect
+      .poll(
+        async () => {
+          const log = await send(
+            'GET',
+            '/v1/audit-events?eventTypePrefix=tenancy.tenant.&pageSize=50',
+            { host: HOST_NEW, cookie: owner },
+          );
+          const events = log.body['events'] as { eventType: string; actorId: string }[];
+          return events
+            .filter((event) => event.actorId.startsWith('operator:'))
+            .map((event) => event.eventType)
+            .sort();
+        },
+        { timeout: 20_000, interval: 500 },
+      )
+      .toEqual(['tenancy.tenant.reactivated', 'tenancy.tenant.suspended']);
   });
 });
 

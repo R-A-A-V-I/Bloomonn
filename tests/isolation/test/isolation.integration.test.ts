@@ -1,5 +1,5 @@
 /**
- * Phase 1 exit gate: cross-tenant isolation, tested with two organisations against the real
+ * Exit gate of every phase: cross-tenant isolation, tested with two organisations against the real
  * tenancy, identity, audit and gateway services (PostgreSQL, Kafka, Valkey).
  *
  * Tenant A (Alice) and tenant B (Bob) each have an owner with a second factor, so every permission
@@ -8,6 +8,8 @@
  *
  *   - every public route in the OpenAPI contract, with a foreign session, a forged x-tenant-id and
  *     the platform host (a new route without a case here fails the suite);
+ *   - every route of the operator console, from the customer side of the fence, and one
+ *     organisation's invoice asked for through another;
  *   - session cookies, invitation tokens and audit page cursors carried to the other tenant;
  *   - per-tenant rate-limit counters in Valkey;
  *   - Kafka message keys and tenant headers from the outbox, and the audit trail built from them;
@@ -31,7 +33,7 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { Database, findRowLevelSecurityViolations, Migrator, sql } from '@bloomonn/db';
 import { contextToMetadata } from '@bloomonn/grpc';
 import { createLogger } from '@bloomonn/observability';
-import { loadConfig, type GrpcService } from '@bloomonn/service-kit';
+import { loadConfig } from '@bloomonn/service-kit';
 import { runWithTenantContext } from '@bloomonn/tenant-context';
 import { gatewayEnvSchema } from '@bloomonn/api-gateway/src/config.js';
 import { createGateway, type GatewayRuntime } from '@bloomonn/api-gateway/src/server.js';
@@ -39,10 +41,12 @@ import { auditEnvSchema } from '@bloomonn/audit/src/config.js';
 import { createAuditService, type AuditRuntime } from '@bloomonn/audit/src/server.js';
 import { bootstrapTenantAccess } from '@bloomonn/identity/src/bootstrap.js';
 import { identityEnvSchema } from '@bloomonn/identity/src/config.js';
-import type { EmailMessage, EmailSender } from '@bloomonn/identity/src/email.js';
+import type { EmailMessage, EmailSender } from '@bloomonn/email';
 import { createIdentityService, type IdentityRuntime } from '@bloomonn/identity/src/server.js';
+import { billing } from '@bloomonn/tenancy-billing/src/billing.repository.js';
 import { tenancyEnvSchema } from '@bloomonn/tenancy-billing/src/config.js';
-import { createTenancyService } from '@bloomonn/tenancy-billing/src/server.js';
+import { createTenancyService, type TenancyRuntime } from '@bloomonn/tenancy-billing/src/server.js';
+import type { PaymentProvider } from '@bloomonn/tenancy-billing/src/stripe.js';
 
 function required(name: string): string {
   const value = process.env[name];
@@ -53,14 +57,17 @@ function required(name: string): string {
 const root = join(dirname(fileURLToPath(import.meta.url)), '..', '..', '..');
 const suffix = randomBytes(4).toString('hex');
 const BASE = 'bloomonn.test';
-const CELL = 'cell-iso';
+const CELL = `cell-iso-${suffix}`;
 const slugs = { a: `iso-a-${suffix}`, b: `iso-b-${suffix}` };
 const HOST_A = `${slugs.a}.${BASE}`;
 const HOST_B = `${slugs.b}.${BASE}`;
 const alice = `alice-${suffix}@example.test`;
 const bob = `bob-${suffix}@example.test`;
+const operator = `operator-${suffix}@example.test`;
+const planKey = `iso_${suffix}`;
+const HOST_CONSOLE = `console.${BASE}`;
 const invitee = `invitee-${suffix}@example.test`;
-const TENANT_LIMIT = 250;
+const TENANT_LIMIT = 400;
 const randomNet = () =>
   `2001:db8:${randomBytes(2).toString('hex')}:${randomBytes(2).toString('hex')}::${randomBytes(1).toString('hex')}`;
 const CLIENT_IP = randomNet();
@@ -114,6 +121,19 @@ interface Reply {
 }
 
 let gatewayPort = 0;
+
+/** A payment page that is never opened: no test here talks to Stripe. */
+const payments: PaymentProvider = {
+  name: 'stripe',
+  createCheckout: (input) =>
+    Promise.resolve({
+      sessionId: `cs_${input.invoiceId}`,
+      url: `https://checkout.example.test/${input.invoiceId}`,
+      expiresAt: new Date(Date.now() + 1_800_000),
+    }),
+  expireCheckout: () => Promise.resolve(true),
+  parseWebhook: () => undefined,
+};
 
 /** Plain HTTP so the Host header can be set (fetch forbids it). */
 function send(
@@ -190,12 +210,20 @@ async function signIn(address: string, host: string): Promise<string> {
 }
 
 async function stepUp(cookie: string, host: string): Promise<string> {
-  const enabled = await send('POST', '/v1/auth/two-factor/enable', { host, cookie, body: {} });
+  // Each person is on their own network, as the limit on second-factor calls is per address.
+  const headers = { 'x-forwarded-for': randomNet() };
+  const enabled = await send('POST', '/v1/auth/two-factor/enable', {
+    host,
+    cookie,
+    headers,
+    body: {},
+  });
   expect(enabled.status).toBe(200);
   const secret = new URL(String(enabled.body['totpURI'])).searchParams.get('secret') ?? '';
   const verified = await send('POST', '/v1/auth/two-factor/verify-totp', {
     host,
     cookie,
+    headers,
     body: { code: totp(secret) },
   });
   expect(verified.status).toBe(200);
@@ -204,7 +232,10 @@ async function stepUp(cookie: string, host: string): Promise<string> {
 
 const tenancyOwner = new pg.Client({ connectionString: required('TEST_DB_OWNER_URL') });
 const tenants = { a: '', b: '' };
-let tenancy: GrpcService;
+let tenancy: TenancyRuntime;
+let tenancyDb: Database;
+let operatorCookie = '';
+const invoices = { a: '', b: '' };
 let identity: IdentityRuntime;
 let audit: AuditRuntime;
 let gateway: GatewayRuntime;
@@ -257,9 +288,15 @@ beforeAll(async () => {
       DATABASE_URL: required('TEST_DB_APP_URL'),
       GRPC_INSECURE_LOCAL: 'true',
       PLATFORM_BASE_DOMAIN: BASE,
+      PUBLIC_SCHEME: 'http',
+      KAFKA_BROKERS: kafka,
+      IDENTITY_GRPC_ADDRESS: `127.0.0.1:${identityGrpc}`,
+      EMAIL_FROM: 'Bloomonn <no-reply@example.test>',
+      BILLING_ISSUER_NAME: 'Test Issuer',
+      BILLING_ISSUER_ADDRESS: '1 Test Street',
     }),
     logger,
-    { url: `127.0.0.1:${tenancyPort}` },
+    { url: `127.0.0.1:${tenancyPort}`, email, provider: payments },
   );
   await tenancy.start();
 
@@ -334,8 +371,58 @@ beforeAll(async () => {
     .userId;
   await inTenant(tenants.b, () => bootstrapTenantAccess(identityDb, bob, 'Bob'));
 
+  // Both organisations pay for the same plan, so each has an invoice of its own.
+  tenancyDb = new Database({
+    connectionString: required('TEST_DB_APP_URL'),
+    cellId: CELL,
+    applicationName: 'isolation-test',
+  });
+  await tenancyDb.withPlatformTransaction((tx) =>
+    billing.savePlan(tx, {
+      plan_key: planKey,
+      name: 'Isolation plan',
+      description: '',
+      status: 'active',
+      min_seats: 1,
+      prices: [{ currency: 'INR', interval: 'month', unit_amount_minor: 10_000n }],
+      entitlement_keys: ['module.people'],
+    }),
+  );
+  for (const key of ['a', 'b'] as const) {
+    await inTenant(tenants[key], async () => {
+      await tenancyDb.withTenantTransaction(async (tx) => {
+        await billing.createAccount(tx, {
+          legalName: `Org ${key}`,
+          email: key === 'a' ? alice : bob,
+          country: 'IN',
+        });
+        await tenancy.billing.createSubscription(tx, {
+          planKey,
+          currency: 'INR',
+          interval: 'month',
+          seats: 10,
+          unitAmount: 10_000n,
+          trialDays: 0,
+        });
+      });
+      const [invoice] = await tenancy.billing.listInvoices(1, undefined);
+      invoices[key] = invoice?.invoice_id ?? '';
+    });
+  }
+
   aliceCookie = await stepUp(await signIn(alice, HOST_A), HOST_A);
   bobCookie = await stepUp(await signIn(bob, HOST_B), HOST_B);
+
+  const identityOwner = new pg.Client({ connectionString: required('TEST_IDENTITY_DB_OWNER_URL') });
+  await identityOwner.connect();
+  await identityOwner.query(
+    `WITH person AS (
+       INSERT INTO auth_user ("name", "email", "emailVerified") VALUES ('Operator', $1, false) RETURNING "id")
+     INSERT INTO platform_operators (user_id, role, changed_by) SELECT "id", 'admin', 'test' FROM person`,
+    [operator],
+  );
+  await identityOwner.end();
+  operatorCookie = await stepUp(await signIn(operator, HOST_CONSOLE), HOST_CONSOLE);
 
   const proto = fileURLToPath(
     import.meta.resolve('@bloomonn/contracts/proto/platform/audit/v1/audit.proto'),
@@ -356,6 +443,7 @@ afterAll(async () => {
   await identity?.stop();
   await tenancy?.shutdown();
   await identityDb?.close();
+  await tenancyDb?.close();
   const owner = new Database({
     connectionString: required('TEST_IDENTITY_DB_OWNER_URL'),
     cellId: CELL,
@@ -365,8 +453,19 @@ afterAll(async () => {
     tx.execute(sql`DELETE FROM auth_user WHERE "email" LIKE ${`%-${suffix}@example.test`}`),
   );
   await owner.close();
-  await tenancyOwner.query('DELETE FROM tenants WHERE slug LIKE $1', [`iso-%-${suffix}`]);
+  // The two organisations stay: invoices can't be deleted. Names and the cell are unique per run.
   await tenancyOwner.end();
+});
+
+async function subscriptionVersion(): Promise<number> {
+  const reply = await send('GET', '/v1/billing', { cookie: aliceCookie });
+  return (reply.body['subscription'] as { version: number }).version;
+}
+const subscriptionChange = async (seats: number) => ({
+  planKey,
+  interval: 'month',
+  seats,
+  version: await subscriptionVersion(),
 });
 
 /**
@@ -376,6 +475,7 @@ afterAll(async () => {
  */
 type RouteCase =
   | { kind: 'tenant'; body?: () => unknown }
+  | { kind: 'console' }
   | { kind: 'user'; reason: string }
   | { kind: 'platform'; reason: string };
 
@@ -387,6 +487,53 @@ const ROUTES: Record<string, RouteCase> = {
   },
   'GET /v1/audit-events': { kind: 'tenant' },
   'GET /v1/audit-events/verification': { kind: 'tenant' },
+  'GET /v1/billing': { kind: 'tenant' },
+  'PUT /v1/billing/account': {
+    kind: 'tenant',
+    body: () => ({
+      legalName: 'Org a',
+      billingEmail: alice,
+      addressLine1: '1 Test Street',
+      city: 'Pune',
+      country: 'IN',
+    }),
+  },
+  'POST /v1/billing/subscription/preview': { kind: 'tenant', body: () => subscriptionChange(11) },
+  'PUT /v1/billing/subscription': { kind: 'tenant', body: () => subscriptionChange(12) },
+  'PUT /v1/billing/subscription/cancellation': {
+    kind: 'tenant',
+    body: async () => ({ cancelAtPeriodEnd: false, version: await subscriptionVersion() }),
+  },
+  'GET /v1/billing/invoices': { kind: 'tenant' },
+  'GET /v1/billing/invoices/{invoiceId}': { kind: 'tenant' },
+  'POST /v1/billing/invoices/{invoiceId}/checkout': { kind: 'tenant', body: () => ({}) },
+  'POST /v1/webhooks/stripe': {
+    kind: 'platform',
+    reason: "authenticated by Stripe's signature; tested in the tenancy and gateway suites",
+  },
+  'GET /v1/platform/me': { kind: 'console' },
+  'GET /v1/platform/tenants': { kind: 'console' },
+  'POST /v1/platform/tenants': { kind: 'console' },
+  'GET /v1/platform/tenants/{tenantId}': { kind: 'console' },
+  'POST /v1/platform/tenants/{tenantId}/provisioning/retry': { kind: 'console' },
+  'POST /v1/platform/tenants/{tenantId}/owner-welcome': { kind: 'console' },
+  'POST /v1/platform/tenants/{tenantId}/suspension': { kind: 'console' },
+  'POST /v1/platform/tenants/{tenantId}/reactivation': { kind: 'console' },
+  'PUT /v1/platform/tenants/{tenantId}/entitlement-overrides/{key}': { kind: 'console' },
+  'DELETE /v1/platform/tenants/{tenantId}/entitlement-overrides/{key}': { kind: 'console' },
+  'GET /v1/platform/tenants/{tenantId}/billing': { kind: 'console' },
+  'PUT /v1/platform/tenants/{tenantId}/billing/tax': { kind: 'console' },
+  'POST /v1/platform/tenants/{tenantId}/billing/subscription/preview': { kind: 'console' },
+  'PUT /v1/platform/tenants/{tenantId}/billing/subscription': { kind: 'console' },
+  'PUT /v1/platform/tenants/{tenantId}/billing/subscription/cancellation': { kind: 'console' },
+  'GET /v1/platform/tenants/{tenantId}/billing/invoices': { kind: 'console' },
+  'GET /v1/platform/tenants/{tenantId}/billing/invoices/{invoiceId}': { kind: 'console' },
+  'POST /v1/platform/tenants/{tenantId}/billing/invoices/{invoiceId}/payments': {
+    kind: 'console',
+  },
+  'POST /v1/platform/tenants/{tenantId}/billing/invoices/{invoiceId}/void': { kind: 'console' },
+  'GET /v1/platform/plans': { kind: 'console' },
+  'PUT /v1/platform/plans/{planKey}': { kind: 'console' },
   'POST /v1/invitations/accept': {
     kind: 'user',
     reason: 'the token names the organisation; tested with tokens carried across tenants',
@@ -406,6 +553,20 @@ const tenantRoutes = Object.entries(ROUTES).flatMap(([key, value]) => {
   return [{ key, method, path, body: value.body }];
 });
 
+const consoleRoutes = Object.entries(ROUTES).flatMap(([key, value]) => {
+  if (value.kind !== 'console') return [];
+  const [method = 'GET', path = '/'] = key.split(' ');
+  return [{ key, method, path }];
+});
+
+/** Fills in organisation A's own ids. Runs inside a test, once they exist. */
+const fill = (path: string) =>
+  path
+    .replace('{tenantId}', tenants.a)
+    .replace('{invoiceId}', invoices.a)
+    .replace('{planKey}', planKey)
+    .replace('{key}', 'module.leave');
+
 describe('the isolation matrix covers the whole public API', () => {
   it('has a case for every operation in the OpenAPI contract', () => {
     const contract = JSON.parse(
@@ -420,15 +581,18 @@ describe('the isolation matrix covers the whole public API', () => {
   });
 });
 
-describe.each(tenantRoutes)('$key', ({ method, path, body }) => {
+describe.each(tenantRoutes)('$key', ({ method, path: template, body }) => {
+  let path = '';
+  let payload: unknown;
+  beforeAll(async () => {
+    path = fill(template);
+    payload = await body?.();
+  });
   const options = (extra: {
     host?: string;
     cookie?: string;
     headers?: Record<string, string>;
-  }) => ({
-    ...extra,
-    ...(body ? { body: body() } : {}),
-  });
+  }) => ({ ...extra, ...(payload === undefined ? {} : { body: payload }) });
 
   it("works for the organisation's own owner (the control case)", async () => {
     const own = await send(method, path, options({ cookie: aliceCookie }));
@@ -467,6 +631,63 @@ describe.each(tenantRoutes)('$key', ({ method, path, body }) => {
       );
       expect(reply.status, value).toBe(400);
     }
+  });
+});
+
+describe('billing records', () => {
+  it("does not find another organisation's invoice from a signed-in owner's own address", async () => {
+    const asBob = { host: HOST_B, cookie: bobCookie };
+    expect((await send('GET', `/v1/billing/invoices/${invoices.b}`, asBob)).status).toBe(200);
+    expect((await send('GET', `/v1/billing/invoices/${invoices.a}`, asBob)).status).toBe(404);
+    const pay = await send('POST', `/v1/billing/invoices/${invoices.a}/checkout`, {
+      ...asBob,
+      body: {},
+    });
+    expect(pay.status).toBe(404);
+    const list = await send('GET', '/v1/billing/invoices', asBob);
+    expect((list.body['invoices'] as { invoiceId: string }[]).map((i) => i.invoiceId)).toEqual([
+      invoices.b,
+    ]);
+  });
+});
+
+describe.each(consoleRoutes)('console only: $key', ({ method, path }) => {
+  const body = method === 'GET' || method === 'DELETE' ? {} : { body: {} };
+
+  it('does not exist on an organisation address or the platform address', async () => {
+    for (const host of [HOST_A, BASE]) {
+      for (const cookie of [aliceCookie, operatorCookie]) {
+        const reply = await send(method, fill(path), { host, cookie, ...body });
+        expect(reply.status, host).toBe(404);
+      }
+    }
+  });
+
+  it('refuses an owner who is not an operator, and anyone signed out', async () => {
+    const asOwner = { host: HOST_CONSOLE, cookie: aliceCookie, ...body };
+    expect((await send(method, fill(path), asOwner)).status).toBe(403);
+    expect((await send(method, fill(path), { host: HOST_CONSOLE, ...body })).status).toBe(401);
+  });
+});
+
+describe('operators', () => {
+  const asOperator = () => ({ host: HOST_CONSOLE, cookie: operatorCookie });
+
+  it('reach an organisation (the control case) without mixing it with another', async () => {
+    const own = `/v1/platform/tenants/${tenants.a}/billing/invoices/${invoices.a}`;
+    expect((await send('GET', own, asOperator())).status).toBe(200);
+    const crossed = `/v1/platform/tenants/${tenants.b}/billing/invoices/${invoices.a}`;
+    expect((await send('GET', crossed, asOperator())).status).toBe(404);
+    const paid = await send('POST', `${crossed}/payments`, {
+      ...asOperator(),
+      body: { reference: 'UTR-1', amountMinor: '100000', receivedAt: '2027-01-01T00:00:00Z' },
+    });
+    expect(paid.status).toBe(404);
+  });
+
+  it("get no access to an organisation's own workspace", async () => {
+    const reply = await send('GET', '/v1/me', { host: HOST_A, cookie: operatorCookie });
+    expect(reply.status).toBe(403);
   });
 });
 

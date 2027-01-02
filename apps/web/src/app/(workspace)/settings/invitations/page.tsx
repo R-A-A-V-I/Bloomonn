@@ -2,7 +2,7 @@
 
 import { Alert, Button, Card, Field, StateView } from '@bloomonn/ui';
 import { useState, type FormEvent } from 'react';
-import { PageHeader } from '@/components/page-header';
+import { PageHeader } from '@bloomonn/web-kit';
 import { api, ApiError, can } from '@/lib/api';
 import { useSession } from '@/lib/session';
 

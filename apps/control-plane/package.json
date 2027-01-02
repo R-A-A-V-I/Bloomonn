@@ -1,0 +1,35 @@
+{
+  "name": "@bloomonn/control-plane",
+  "version": "0.0.0",
+  "private": true,
+  "description": "The operator console (Next.js static export): organisations, onboarding, plans and billing for Bloomonn's own staff. A separate app from the customer workspace, on its own address.",
+  "type": "module",
+  "scripts": {
+    "predev": "node ../../packages/web-kit/scripts/copy-brand.mjs",
+    "dev": "next dev --port 3100",
+    "prebuild": "node ../../packages/web-kit/scripts/copy-brand.mjs",
+    "build": "next build && node ../../packages/web-kit/scripts/csp.mjs",
+    "typecheck": "tsc -p tsconfig.json --noEmit",
+    "test": "vitest run --dir src",
+    "serve": "node ../../packages/web-kit/scripts/serve.mjs"
+  },
+  "dependencies": {
+    "@bloomonn/contracts": "workspace:*",
+    "@bloomonn/design-tokens": "workspace:*",
+    "@bloomonn/i18n": "workspace:*",
+    "@bloomonn/ui": "workspace:*",
+    "@bloomonn/web-kit": "workspace:*",
+    "@fontsource-variable/figtree": "6.0.1",
+    "lucide-react": "1.98.0",
+    "next": "16.5.3",
+    "react": "19.3.1",
+    "react-dom": "19.3.1"
+  },
+  "devDependencies": {
+    "@bloomonn/tsconfig": "workspace:*",
+    "@tailwindcss/postcss": "4.3.5",
+    "@types/react": "19.3.4",
+    "@types/react-dom": "19.3.0",
+    "tailwindcss": "4.3.5"
+  }
+}

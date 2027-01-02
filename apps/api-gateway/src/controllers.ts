@@ -4,6 +4,7 @@ import type { Redis } from 'iovalkey';
 import { z } from 'zod';
 import { tenantOrigin, type GatewayConfig } from './config.js';
 import { Authenticated, Public, RequirePermission, TenantOptional } from './decorators.js';
+import type { Entitlements } from './entitlements.js';
 import type { IdentityClient } from './identity-client.js';
 import { problem } from './problem.js';
 import './state.js';
@@ -11,11 +12,12 @@ import {
   AUDIT_UPSTREAM,
   GATEWAY_CONFIG,
   IDENTITY_CLIENT,
+  ENTITLEMENTS,
   TENANT_DIRECTORY,
   VALKEY,
 } from './tokens.js';
 import type { TenantDirectory } from './tenants.js';
-import type { GrpcUpstream } from './upstream.js';
+import type { GrpcUpstream } from '@bloomonn/grpc';
 import { parseInput } from './validation.js';
 
 const cookieOf = (request: FastifyRequest): string =>
@@ -58,12 +60,13 @@ export class MeController {
     @Inject(IDENTITY_CLIENT) private readonly identity: IdentityClient,
     @Inject(TENANT_DIRECTORY) private readonly tenants: TenantDirectory,
     @Inject(GATEWAY_CONFIG) private readonly config: GatewayConfig,
+    @Inject(ENTITLEMENTS) private readonly entitlements: Entitlements,
   ) {}
 
-  /** The signed-in person in this organisation: roles, effective grants, MFA state. */
+  /** The signed-in person in this organisation: roles, effective grants, MFA state, modules. */
   @Get()
   @Authenticated()
-  me(@Req() request: FastifyRequest) {
+  async me(@Req() request: FastifyRequest) {
     const tenant = tenantOf(request);
     const principal = request.gateway.principal;
     if (!principal?.user || !principal.session)
@@ -79,6 +82,7 @@ export class MeController {
       roleKeys: principal.roleKeys,
       grants: principal.grants,
       stepUpRequired: principal.stepUpRequired,
+      entitlements: await this.entitlements.current(),
     };
   }
 

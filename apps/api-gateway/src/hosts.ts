@@ -17,11 +17,17 @@ export function normaliseHost(raw: string | undefined): string | undefined {
   return host;
 }
 
-export type HostKind = { kind: 'platform' } | { kind: 'tenant'; host: string };
+/** Where operators work. A reserved name, so no organisation can ever have this address. */
+export const CONSOLE_LABEL = 'console';
+
+export type HostKind =
+  { kind: 'platform' } | { kind: 'console' } | { kind: 'tenant'; host: string };
 
 /** The bare base domain is the platform host; anything else may be a tenant host. */
 export function classifyHost(host: string, baseDomain: string): HostKind {
-  return host === baseDomain ? { kind: 'platform' } : { kind: 'tenant', host };
+  if (host === baseDomain) return { kind: 'platform' };
+  if (host === `${CONSOLE_LABEL}.${baseDomain}`) return { kind: 'console' };
+  return { kind: 'tenant', host };
 }
 
 /** Client IPs are grouped for rate limits: IPv4 per address, IPv6 per /64 (one customer network). */

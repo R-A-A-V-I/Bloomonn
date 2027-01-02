@@ -4,10 +4,11 @@ import { betterAuth } from 'better-auth';
 import { APIError, createAuthMiddleware, getSessionFromCtx } from 'better-auth/api';
 import { emailOTP, twoFactor } from 'better-auth/plugins';
 import type pg from 'pg';
+import type { EmailSender } from '@bloomonn/email';
 import type { Logger } from '@bloomonn/observability';
 import { combineAmr, isStrong, methodForPath, parseAmr } from './amr.js';
 import type { IdentityConfig } from './config.js';
-import { signInCodeEmail, type EmailSender } from './email.js';
+import { signInCodeEmail } from './email.js';
 
 /**
  * Endpoints that add, change or remove a second factor. Once someone has a strong factor, these

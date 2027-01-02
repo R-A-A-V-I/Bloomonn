@@ -1,5 +1,5 @@
-import type { GrpcUpstream } from './upstream.js';
-import type { PrincipalReply } from './state.js';
+import type { GrpcUpstream } from '@bloomonn/grpc';
+import type { OperatorReply, PrincipalReply } from './state.js';
 
 /** The identity calls the gateway makes. The browser's Cookie header is passed on unchanged. */
 export class IdentityClient {
@@ -11,6 +11,10 @@ export class IdentityClient {
       { cookieHeader },
       { retries: 1 },
     );
+  }
+
+  resolveOperator(cookieHeader: string, correlationId: string): Promise<OperatorReply> {
+    return this.upstream.unary('resolveOperator', { cookieHeader }, { retries: 1, correlationId });
   }
 
   listUserTenants(

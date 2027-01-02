@@ -1,0 +1,250 @@
+syntax = "proto3";
+
+// Subscriptions, entitlements and invoices of one tenant (Phase 2), owned by the tenancy service.
+// Every call except HandlePaymentWebhook runs in tenant context. The gateway checks billing:read or
+// billing:manage for people of the tenant, and platform permissions for operators.
+//
+// Amounts are integer minor units of the currency next to them. Times are RFC 3339, UTC.
+package platform.billing.v1;
+
+enum SubscriptionStatus {
+  SUBSCRIPTION_STATUS_UNSPECIFIED = 0;
+  SUBSCRIPTION_STATUS_TRIALING = 1;
+  SUBSCRIPTION_STATUS_ACTIVE = 2;
+  // An invoice is overdue. Modules keep working; suspension is always a person's decision.
+  SUBSCRIPTION_STATUS_PAST_DUE = 3;
+  SUBSCRIPTION_STATUS_CANCELED = 4;
+}
+
+enum BillingInterval {
+  BILLING_INTERVAL_UNSPECIFIED = 0;
+  BILLING_INTERVAL_MONTH = 1;
+  BILLING_INTERVAL_YEAR = 2;
+}
+
+enum InvoiceStatus {
+  INVOICE_STATUS_UNSPECIFIED = 0;
+  INVOICE_STATUS_OPEN = 1;
+  INVOICE_STATUS_PAID = 2;
+  INVOICE_STATUS_VOID = 3;
+}
+
+message PlanPrice {
+  string currency = 1;
+  BillingInterval interval = 2;
+  // Per seat, per interval.
+  int64 unit_amount_minor = 3;
+}
+
+message Plan {
+  string plan_key = 1;
+  string name = 2;
+  string description = 3;
+  // "draft", "active" or "retired". Only active plans can be chosen.
+  string status = 4;
+  int32 min_seats = 5;
+  repeated PlanPrice prices = 6;
+  repeated string entitlement_keys = 7;
+}
+
+message PendingChange {
+  string plan_key = 1;
+  string plan_name = 2;
+  BillingInterval interval = 3;
+  int32 seats = 4;
+  int64 unit_amount_minor = 5;
+}
+
+message Subscription {
+  string plan_key = 1;
+  string plan_name = 2;
+  string currency = 3;
+  BillingInterval interval = 4;
+  int32 seats = 5;
+  // Fixed when the plan was chosen; later price changes do not touch it.
+  int64 unit_amount_minor = 6;
+  SubscriptionStatus status = 7;
+  string trial_ends_at = 8;
+  string current_period_start = 9;
+  string current_period_end = 10;
+  bool cancel_at_period_end = 11;
+  // Takes effect at the next renewal.
+  PendingChange pending_change = 12;
+  // Send back with a change; a stale version is refused.
+  int32 version = 13;
+}
+
+message BillingAccount {
+  string legal_name = 1;
+  string billing_email = 2;
+  string address_line1 = 3;
+  string address_line2 = 4;
+  string city = 5;
+  string region = 6;
+  string postal_code = 7;
+  // ISO 3166-1 alpha-2.
+  string country = 8;
+  string tax_id = 9;
+  // Set by Bloomonn billing staff, for example "GST" and 1800 (18.00%).
+  string tax_label = 10;
+  int32 tax_rate_bp = 11;
+}
+
+message InvoiceLine {
+  string description = 1;
+  int32 quantity = 2;
+  int64 amount_minor = 3;
+}
+
+message Payment {
+  string payment_id = 1;
+  // "stripe" or "manual".
+  string provider = 2;
+  string provider_reference = 3;
+  string currency = 4;
+  int64 amount_minor = 5;
+  string received_at = 6;
+  // False when money arrived for an invoice that was no longer open; billing staff must refund it.
+  bool applied = 7;
+}
+
+message Invoice {
+  string invoice_id = 1;
+  string number = 2;
+  InvoiceStatus status = 3;
+  string currency = 4;
+  int64 subtotal_minor = 5;
+  string tax_label = 6;
+  int32 tax_rate_bp = 7;
+  int64 tax_minor = 8;
+  int64 total_minor = 9;
+  string period_start = 10;
+  string period_end = 11;
+  string issued_at = 12;
+  string due_at = 13;
+  string paid_at = 14;
+  // Filled by GetInvoice only.
+  repeated InvoiceLine lines = 15;
+  repeated Payment payments = 16;
+  // Name, address and tax number as they were when the invoice was issued.
+  string issuer_name = 17;
+  string issuer_address = 18;
+  string issuer_tax_id = 19;
+  BillingAccount bill_to = 20;
+  string void_reason = 21;
+}
+
+message GetBillingOverviewRequest {}
+
+message GetBillingOverviewResponse {
+  BillingAccount account = 1;
+  // Not set for a tenant without a subscription.
+  Subscription subscription = 2;
+  // Active plans that have a price in the subscription's currency.
+  repeated Plan available_plans = 3;
+  repeated string entitlement_keys = 4;
+  bool online_payments_enabled = 5;
+  // How to pay by bank transfer, as set by Bloomonn. Empty when not set.
+  string transfer_instructions = 6;
+}
+
+message GetEntitlementsRequest {}
+
+message GetEntitlementsResponse {
+  repeated string entitlement_keys = 1;
+}
+
+message UpdateBillingAccountRequest {
+  // tax_label and tax_rate_bp are ignored here.
+  BillingAccount account = 1;
+}
+
+message UpdateBillingAccountResponse {
+  BillingAccount account = 1;
+}
+
+message ChangeSubscriptionRequest {
+  string plan_key = 1;
+  BillingInterval interval = 2;
+  int32 seats = 3;
+  int32 version = 4;
+  // Work out the result without changing anything.
+  bool preview = 5;
+}
+
+message ChangeSubscriptionResponse {
+  Subscription subscription = 1;
+  // "now" or "renewal".
+  string effective = 2;
+  // Charged now, including tax. Zero when nothing is due.
+  int64 due_now_minor = 3;
+  // The next full-period charge after the change, including tax.
+  int64 renewal_minor = 4;
+  string invoice_id = 5;
+}
+
+message SetCancellationRequest {
+  bool cancel_at_period_end = 1;
+  int32 version = 2;
+}
+
+message SetCancellationResponse {
+  Subscription subscription = 1;
+}
+
+message ListInvoicesRequest {
+  int32 page_size = 1;
+  string page_token = 2;
+}
+
+message ListInvoicesResponse {
+  // Newest first, without lines and payments.
+  repeated Invoice invoices = 1;
+  string next_page_token = 2;
+}
+
+message GetInvoiceRequest {
+  string invoice_id = 1;
+}
+
+message GetInvoiceResponse {
+  Invoice invoice = 1;
+}
+
+message CreateCheckoutRequest {
+  string invoice_id = 1;
+  // https URL on the tenant's host to come back to.
+  string return_url = 2;
+}
+
+message CreateCheckoutResponse {
+  // Payment page hosted by the provider.
+  string url = 1;
+}
+
+message HandlePaymentWebhookRequest {
+  // "stripe".
+  string provider = 1;
+  // The exact request body; the signature covers these bytes.
+  bytes payload = 2;
+  string signature = 3;
+}
+
+message HandlePaymentWebhookResponse {}
+
+service BillingService {
+  rpc GetBillingOverview(GetBillingOverviewRequest) returns (GetBillingOverviewResponse);
+  // Modules the tenant may use now. Empty without a subscription or after cancellation.
+  rpc GetEntitlements(GetEntitlementsRequest) returns (GetEntitlementsResponse);
+  rpc UpdateBillingAccount(UpdateBillingAccountRequest) returns (UpdateBillingAccountResponse);
+  // Increases apply now with a prorated invoice; decreases and interval changes wait for renewal.
+  rpc ChangeSubscription(ChangeSubscriptionRequest) returns (ChangeSubscriptionResponse);
+  rpc SetCancellation(SetCancellationRequest) returns (SetCancellationResponse);
+  rpc ListInvoices(ListInvoicesRequest) returns (ListInvoicesResponse);
+  rpc GetInvoice(GetInvoiceRequest) returns (GetInvoiceResponse);
+  // FAILED_PRECONDITION when online payments are not configured or the invoice is not open.
+  rpc CreateCheckout(CreateCheckoutRequest) returns (CreateCheckoutResponse);
+  // Runs without tenant context: the provider's signature is checked, then the tenant is taken from
+  // the checkout this service created.
+  rpc HandlePaymentWebhook(HandlePaymentWebhookRequest) returns (HandlePaymentWebhookResponse);
+}

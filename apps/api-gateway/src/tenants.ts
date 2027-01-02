@@ -1,5 +1,5 @@
 import { AppError } from '@bloomonn/contracts';
-import type { GrpcUpstream } from './upstream.js';
+import type { GrpcUpstream } from '@bloomonn/grpc';
 
 export interface TenantInfo {
   tenantId: string;
@@ -31,7 +31,8 @@ const MAX_ENTRIES = 10_000;
 
 /**
  * Tenant lookups from the registry, cached briefly (30 s found, 10 s not found) so each request
- * does not cost a registry call. Suspension therefore takes effect within 30 seconds.
+ * does not cost a registry call. Suspension therefore takes effect within 30 seconds, and at once on
+ * the gateway instance that handled it. Tenants that are not active are looked up again sooner.
  */
 export class TenantDirectory {
   private readonly cache = new Map<string, { tenant: TenantInfo | undefined; until: number }>();
@@ -50,6 +51,13 @@ export class TenantDirectory {
     );
   }
 
+  /** Drops what is remembered about a tenant after its status changed. */
+  forget(tenantId: string): void {
+    for (const [key, entry] of this.cache) {
+      if (entry.tenant?.tenantId === tenantId) this.cache.delete(key);
+    }
+  }
+
   private async cached(
     key: string,
     load: () => Promise<TenantInfo | undefined>,
@@ -62,7 +70,10 @@ export class TenantDirectory {
       if (oldest !== undefined) this.cache.delete(oldest);
     }
     this.cache.delete(key);
-    this.cache.set(key, { tenant, until: Date.now() + (tenant ? FOUND_MS : MISSING_MS) });
+    this.cache.set(key, {
+      tenant,
+      until: Date.now() + (tenant?.status === 'active' ? FOUND_MS : MISSING_MS),
+    });
     return tenant;
   }
 
